@@ -1,0 +1,331 @@
+export type ThemeMode = 'light' | 'dark'
+
+export type SortDirection = 'asc' | 'desc'
+
+export interface PaginatedResponse<T> {
+  items: T[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+export interface ApiResponse<T> {
+  success: boolean
+  data: T
+  message?: string
+}
+
+/* ---------------- Auth ---------------- */
+export type StaffRole = 'Super Admin' | 'Store Manager' | 'Inventory Lead' | 'Support Agent' | 'Finance Analyst'
+
+export interface AdminUser {
+  id: string
+  name: string
+  email: string
+  role: StaffRole
+  avatarUrl?: string
+  department: string
+  lastLoginAt: string
+}
+
+export interface AuthSession {
+  user: AdminUser
+  accessToken: string
+  refreshToken: string
+}
+
+/* ---------------- Products ---------------- */
+export type ProductStatus = 'active' | 'draft' | 'archived' | 'out_of_stock'
+
+export interface ProductVariant {
+  id: string
+  name: string
+  sku: string
+  price: number
+  stock: number
+  attributes: Record<string, string>
+}
+
+export interface ProductCategory {
+  id: string
+  name: string
+  slug: string
+  description: string
+  productCount: number
+  status: 'active' | 'hidden'
+}
+
+export interface Product {
+  id: string
+  name: string
+  slug: string
+  sku: string
+  categoryId: string
+  categoryName: string
+  description: string
+  price: number
+  compareAtPrice?: number
+  costPerItem: number
+  stock: number
+  lowStockThreshold: number
+  status: ProductStatus
+  images: string[]
+  variants: ProductVariant[]
+  tags: string[]
+  salesCount: number
+  rating: number
+  createdAt: string
+  updatedAt: string
+}
+
+/* ---------------- Orders ---------------- */
+export type OrderStatus =
+  | 'pending'
+  | 'processing'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled'
+  | 'refunded'
+  | 'return_requested'
+
+export type PaymentStatus = 'paid' | 'pending' | 'failed' | 'refunded' | 'partially_refunded'
+
+export interface OrderItem {
+  id: string
+  productId: string
+  productName: string
+  variantName?: string
+  sku: string
+  quantity: number
+  unitPrice: number
+  total: number
+  imageUrl: string
+}
+
+export interface ShippingAddress {
+  fullName: string
+  phone: string
+  line1: string
+  line2?: string
+  city: string
+  state: string
+  postalCode: string
+  country: string
+}
+
+export interface Order {
+  id: string
+  orderNumber: string
+  customerId: string
+  customerName: string
+  customerEmail: string
+  status: OrderStatus
+  paymentStatus: PaymentStatus
+  paymentMethod: 'Credit Card' | 'Apple Pay' | 'UPI' | 'PayPal' | 'Bank Transfer'
+  shippingMethod: 'Standard' | 'Express' | 'Next Day'
+  trackingNumber?: string
+  carrier?: string
+  subtotal: number
+  shippingCost: number
+  tax: number
+  discount: number
+  total: number
+  items: OrderItem[]
+  shippingAddress: ShippingAddress
+  notes?: string
+  returnReason?: string
+  refundAmount?: number
+  createdAt: string
+  updatedAt: string
+}
+
+/* ---------------- Customers ---------------- */
+export type CustomerStatus = 'active' | 'vip' | 'blocked'
+
+export interface CustomerActivity {
+  id: string
+  action: string
+  detail: string
+  timestamp: string
+}
+
+export interface Customer {
+  id: string
+  name: string
+  email: string
+  phone: string
+  status: CustomerStatus
+  ordersCount: number
+  totalSpent: number
+  averageOrderValue: number
+  lastOrderAt: string
+  joinedAt: string
+  location: string
+  tags: string[]
+  activity: CustomerActivity[]
+}
+
+/* ---------------- Inventory ---------------- */
+export type StockAdjustmentReason =
+  | 'restock'
+  | 'damaged'
+  | 'returned'
+  | 'audit_correction'
+  | 'order_fulfillment'
+
+export interface InventoryLog {
+  id: string
+  productId: string
+  productName: string
+  sku: string
+  previousStock: number
+  change: number
+  newStock: number
+  reason: StockAdjustmentReason
+  note: string
+  performedBy: string
+  createdAt: string
+}
+
+/* ---------------- Coupons ---------------- */
+export type DiscountType = 'percentage' | 'fixed'
+export type CouponStatus = 'active' | 'scheduled' | 'expired' | 'disabled'
+
+export interface Coupon {
+  id: string
+  code: string
+  description: string
+  discountType: DiscountType
+  discountValue: number
+  minOrderAmount: number
+  maxDiscountAmount?: number
+  usageCount: number
+  usageLimit: number
+  startsAt: string
+  expiresAt: string
+  status: CouponStatus
+}
+
+/* ---------------- Payments ---------------- */
+export type TransactionStatus = 'succeeded' | 'pending' | 'failed' | 'refunded'
+
+export interface PaymentTransaction {
+  id: string
+  transactionId: string
+  orderId: string
+  orderNumber: string
+  customerName: string
+  amount: number
+  fee: number
+  netAmount: number
+  currency: string
+  method: 'Visa •••• 4242' | 'Mastercard •••• 8819' | 'Apple Pay' | 'PayPal' | 'UPI'
+  gateway: 'Stripe' | 'Razorpay' | 'PayPal'
+  status: TransactionStatus
+  createdAt: string
+}
+
+/* ---------------- Staff & Roles ---------------- */
+export type PermissionKey =
+  | 'dashboard.view'
+  | 'products.read'
+  | 'products.write'
+  | 'orders.read'
+  | 'orders.manage'
+  | 'customers.read'
+  | 'inventory.manage'
+  | 'coupons.manage'
+  | 'payments.view'
+  | 'reports.export'
+  | 'staff.manage'
+  | 'settings.edit'
+  | 'audit.view'
+
+export interface RoleDefinition {
+  id: string
+  name: StaffRole
+  description: string
+  memberCount: number
+  permissions: PermissionKey[]
+}
+
+export interface StaffMember {
+  id: string
+  name: string
+  email: string
+  role: StaffRole
+  department: string
+  status: 'active' | 'invited' | 'suspended'
+  lastActiveAt: string
+  joinedAt: string
+}
+
+/* ---------------- Settings ---------------- */
+export interface StoreSettings {
+  general: {
+    storeName: string
+    supportEmail: string
+    supportPhone: string
+    currency: string
+    timezone: string
+    storeUrl: string
+  }
+  shipping: {
+    freeShippingThreshold: number
+    standardRate: number
+    expressRate: number
+    internationalEnabled: boolean
+    defaultCarrier: string
+  }
+  tax: {
+    taxEnabled: boolean
+    defaultTaxRate: number
+    pricesIncludeTax: boolean
+    taxIdNumber: string
+  }
+  payments: {
+    stripeEnabled: boolean
+    paypalEnabled: boolean
+    codEnabled: boolean
+    autoCapture: boolean
+  }
+  notifications: {
+    orderConfirmationEmail: boolean
+    lowStockAlerts: boolean
+    dailyDigest: boolean
+    slackWebhookEnabled: boolean
+  }
+  security: {
+    twoFactorRequired: boolean
+    sessionTimeoutMinutes: number
+    ipAllowlistEnabled: boolean
+  }
+}
+
+/* ---------------- Audit Logs ---------------- */
+export type AuditCategory = 'auth' | 'product' | 'order' | 'settings' | 'staff' | 'coupon'
+
+export interface AuditLog {
+  id: string
+  actorName: string
+  actorEmail: string
+  actorRole: StaffRole
+  category: AuditCategory
+  action: string
+  target: string
+  ipAddress: string
+  userAgent: string
+  status: 'success' | 'warning' | 'failed'
+  createdAt: string
+}
+
+/* ---------------- Dashboard ---------------- */
+export type DateRangePreset = '7d' | '30d' | '90d' | '12m'
+
+export interface RevenuePoint {
+  label: string
+  revenue: number
+  orders: number
+  profit: number
+}

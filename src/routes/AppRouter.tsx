@@ -1,0 +1,86 @@
+import type { ReactNode } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { AdminLayout } from '@/layouts/AdminLayout'
+import { AuthLayout } from '@/layouts/AuthLayout'
+import { AuditLogsPage } from '@/pages/audit/AuditLogsPage'
+import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
+import { LoginPage } from '@/pages/auth/LoginPage'
+import { OtpVerificationPage } from '@/pages/auth/OtpVerificationPage'
+import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
+import { CouponsPage } from '@/pages/coupons/CouponsPage'
+import { CustomerDetailPage } from '@/pages/customers/CustomerDetailPage'
+import { CustomersListPage } from '@/pages/customers/CustomersListPage'
+import { DashboardPage } from '@/pages/dashboard/DashboardPage'
+import { InventoryPage } from '@/pages/inventory/InventoryPage'
+import { OrderDetailPage } from '@/pages/orders/OrderDetailPage'
+import { OrdersListPage } from '@/pages/orders/OrdersListPage'
+import { PaymentsPage } from '@/pages/payments/PaymentsPage'
+import { CategoriesPage } from '@/pages/products/CategoriesPage'
+import { ProductDetailPage } from '@/pages/products/ProductDetailPage'
+import { ProductFormPage } from '@/pages/products/ProductFormPage'
+import { ProductsListPage } from '@/pages/products/ProductsListPage'
+import { ReportsPage } from '@/pages/reports/ReportsPage'
+import { SettingsPage } from '@/pages/settings/SettingsPage'
+import { StaffPage } from '@/pages/staff/StaffPage'
+import { useAuthStore } from '@/store/useAuthStore'
+
+function ProtectedRoute({ children }: { children: ReactNode }) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  if (!isAuthenticated) {
+    return <Navigate to="/auth/login" replace />
+  }
+  return <>{children}</>
+}
+
+export function AppRouter() {
+  return (
+    <Routes>
+      {/* Authentication Routes */}
+      <Route path="/auth" element={<AuthLayout />}>
+        <Route index element={<Navigate to="/auth/login" replace />} />
+        <Route path="login" element={<LoginPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="verify-otp" element={<OtpVerificationPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
+      </Route>
+
+      {/* Protected Admin Routes */}
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <AdminLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<DashboardPage />} />
+
+        {/* Products */}
+        <Route path="products" element={<ProductsListPage />} />
+        <Route path="products/new" element={<ProductFormPage />} />
+        <Route path="products/categories" element={<CategoriesPage />} />
+        <Route path="products/:id" element={<ProductDetailPage />} />
+        <Route path="products/:id/edit" element={<ProductFormPage />} />
+
+        {/* Orders */}
+        <Route path="orders" element={<OrdersListPage />} />
+        <Route path="orders/:id" element={<OrderDetailPage />} />
+
+        {/* Customers */}
+        <Route path="customers" element={<CustomersListPage />} />
+        <Route path="customers/:id" element={<CustomerDetailPage />} />
+
+        {/* Operations */}
+        <Route path="inventory" element={<InventoryPage />} />
+        <Route path="coupons" element={<CouponsPage />} />
+        <Route path="payments" element={<PaymentsPage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="staff" element={<StaffPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="audit-logs" element={<AuditLogsPage />} />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}

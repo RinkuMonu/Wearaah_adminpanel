@@ -1,0 +1,240 @@
+import {
+  MOCK_AUDIT_LOGS,
+  MOCK_COUPONS,
+  MOCK_CUSTOMERS,
+  MOCK_INVENTORY_LOGS,
+  MOCK_ORDERS,
+  MOCK_REVENUE_SERIES,
+  MOCK_ROLES,
+  MOCK_SETTINGS,
+  MOCK_STAFF,
+  MOCK_TRANSACTIONS,
+} from '@/services/mockData'
+import { productService } from '@/services/productService'
+import type {
+  AuditCategory,
+  AuditLog,
+  Coupon,
+  DateRangePreset,
+  InventoryLog,
+  OrderStatus,
+  PaymentTransaction,
+  RevenuePoint,
+  RoleDefinition,
+  StaffMember,
+  StaffRole,
+  StockAdjustmentReason,
+  StoreSettings,
+} from '@/types'
+
+let inventoryLogsStore: InventoryLog[] = [...MOCK_INVENTORY_LOGS]
+let couponsStore: Coupon[] = [...MOCK_COUPONS]
+const transactionsStore: PaymentTransaction[] = [...MOCK_TRANSACTIONS]
+let staffStore: StaffMember[] = [...MOCK_STAFF]
+let rolesStore: RoleDefinition[] = [...MOCK_ROLES]
+let settingsStore: StoreSettings = structuredClone(MOCK_SETTINGS)
+const auditLogsStore: AuditLog[] = [...MOCK_AUDIT_LOGS]
+
+const delay = (ms = 160) => new Promise((resolve) => setTimeout(resolve, ms))
+
+export const dashboardService = {
+  async getOverview(range: DateRangePreset) {
+    await delay(150)
+    const series: RevenuePoint[] = MOCK_REVENUE_SERIES[range]
+    const multiplier = range === '7d' ? 1 : range === '30d' ? 4.2 : range === '90d' ? 12.1 : 48.5
+    const productsResult = await productService.list({ pageSize: 100 })
+    const allProducts = productsResult.items
+
+    const orderStatusBreakdown: Array<{ status: OrderStatus; label: string; count: number }> = [
+      { status: 'pending', label: 'Pending', count: MOCK_ORDERS.filter((o) => o.status === 'pending').length },
+      { status: 'processing', label: 'Processing', count: MOCK_ORDERS.filter((o) => o.status === 'processing').length },
+      { status: 'shipped', label: 'Shipped', count: MOCK_ORDERS.filter((o) => o.status === 'shipped').length },
+      { status: 'delivered', label: 'Delivered', count: MOCK_ORDERS.filter((o) => o.status === 'delivered').length },
+      { status: 'return_requested', label: 'Returns', count: MOCK_ORDERS.filter((o) => o.status === 'return_requested').length },
+    ]
+
+    return {
+      kpis: {
+        totalRevenue: Math.round(35840 * multiplier),
+        revenueDelta: 14.8,
+        totalOrders: Math.round(186 * multiplier),
+        ordersDelta: 9.4,
+        totalCustomers: MOCK_CUSTOMERS.length + Math.round(42 * multiplier),
+        customersDelta: 12.1,
+        totalProducts: allProducts.length,
+        productsDelta: 4.2,
+      },
+      series,
+      recentOrders: MOCK_ORDERS.slice(0, 5),
+      topProducts: [...allProducts].sort((a, b) => b.salesCount - a.salesCount).slice(0, 4),
+      lowStockProducts: allProducts.filter((p) => p.stock <= p.lowStockThreshold),
+      orderStatusBreakdown,
+    }
+  },
+}
+
+export const inventoryService = {
+  async listLogs(): Promise<InventoryLog[]> {
+    await delay()
+    return inventoryLogsStore
+  },
+
+  async adjustStock(params: {
+    productId: string
+    change: number
+    reason: StockAdjustmentReason
+    note: string
+    performedBy: string
+  }): Promise<InventoryLog> {
+    await delay()
+    const product = await productService.getById(params.productId)
+    if (!product) throw new Error('Product not found')
+    const previousStock = product.stock
+    const newStock = Math.max(0, previousStock + params.change)
+
+    await productService.update(product.id, {
+      stock: newStock,
+      status: newStock === 0 ? 'out_of_stock' : product.status === 'out_of_stock' ? 'active' : product.status,
+    })
+
+    const log: InventoryLog = {
+      id: `inv-${Date.now()}`,
+      productId: product.id,
+      productName: product.name,
+      sku: product.sku,
+      previousStock,
+      change: newStock - previousStock,
+      newStock,
+      reason: params.reason,
+      note: params.note,
+      performedBy: params.performedBy,
+      createdAt: new Date().toISOString(),
+    }
+    inventoryLogsStore = [log, ...inventoryLogsStore]
+    return log
+  },
+}
+
+export const couponService = {
+  async list(): Promise<Coupon[]> {
+    await delay()
+    return couponsStore
+  },
+
+  async create(payload: Omit<Coupon, 'id' | 'usageCount'>): Promise<Coupon> {
+    await delay()
+    const created: Coupon = {
+      ...payload,
+      id: `cpn-${Date.now()}`,
+      usageCount: 0,
+    }
+    couponsStore = [created, ...couponsStore]
+    return created
+  },
+
+  async update(id: string, payload: Partial<Coupon>): Promise<Coupon> {
+    await delay()
+    const existing = couponsStore.find((c) => c.id === id)
+    if (!existing) throw new Error('Coupon not found')
+    const updated = { ...existing, ...payload }
+    couponsStore = couponsStore.map((c) => (c.id === id ? updated : c))
+    return updated
+  },
+
+  async remove(id: string): Promise<void> {
+    await delay()
+    couponsStore = couponsStore.filter((c) => c.id !== id)
+  },
+}
+
+export const paymentService = {
+  async listTransactions(): Promise<PaymentTransaction[]> {
+    await delay()
+    return transactionsStore
+  },
+}
+
+export const staffService = {
+  async listStaff(): Promise<StaffMember[]> {
+    await delay()
+    return staffStore
+  },
+
+  async inviteStaff(payload: {
+    name: string
+    email: string
+    role: StaffRole
+    department: string
+  }): Promise<StaffMember> {
+    await delay()
+    const now = new Date().toISOString()
+    const member: StaffMember = {
+      id: `stf-${Date.now()}`,
+      ...payload,
+      status: 'invited',
+      lastActiveAt: now,
+      joinedAt: now,
+    }
+    staffStore = [member, ...staffStore]
+    return member
+  },
+
+  async updateStaffRole(id: string, role: StaffRole): Promise<StaffMember> {
+    await delay()
+    const existing = staffStore.find((s) => s.id === id)
+    if (!existing) throw new Error('Staff member not found')
+    const updated = { ...existing, role }
+    staffStore = staffStore.map((s) => (s.id === id ? updated : s))
+    return updated
+  },
+
+  async listRoles(): Promise<RoleDefinition[]> {
+    await delay(100)
+    return rolesStore
+  },
+
+  async toggleRolePermission(roleId: string, permission: RoleDefinition['permissions'][number]): Promise<RoleDefinition> {
+    await delay(100)
+    const role = rolesStore.find((r) => r.id === roleId)
+    if (!role) throw new Error('Role not found')
+    const has = role.permissions.includes(permission)
+    const updated: RoleDefinition = {
+      ...role,
+      permissions: has
+        ? role.permissions.filter((p) => p !== permission)
+        : [...role.permissions, permission],
+    }
+    rolesStore = rolesStore.map((r) => (r.id === roleId ? updated : r))
+    return updated
+  },
+}
+
+export const settingsService = {
+  async get(): Promise<StoreSettings> {
+    await delay(100)
+    return structuredClone(settingsStore)
+  },
+
+  async update(next: StoreSettings): Promise<StoreSettings> {
+    await delay()
+    settingsStore = structuredClone(next)
+    return structuredClone(settingsStore)
+  },
+}
+
+export const auditService = {
+  async list(params: { search?: string; category?: AuditCategory | 'all' } = {}): Promise<AuditLog[]> {
+    await delay()
+    const q = (params.search ?? '').trim().toLowerCase()
+    const cat = params.category ?? 'all'
+    return auditLogsStore.filter((log) => {
+      const matchesSearch =
+        !q ||
+        log.actorName.toLowerCase().includes(q) ||
+        log.action.toLowerCase().includes(q) ||
+        log.target.toLowerCase().includes(q)
+      const matchesCat = cat === 'all' || log.category === cat
+      return matchesSearch && matchesCat
+    })
+  },
+}
