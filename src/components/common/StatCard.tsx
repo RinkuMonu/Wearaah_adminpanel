@@ -10,6 +10,7 @@ export interface StatCardProps {
   deltaLabel?: string
   icon: ReactNode
   iconBgClass?: string
+  className?: string
 }
 
 export function StatCard({
@@ -19,11 +20,17 @@ export function StatCard({
   deltaLabel = 'vs last period',
   icon,
   iconBgClass = 'bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400',
+  className,
 }: StatCardProps) {
   const isPositive = (delta ?? 0) >= 0
 
   return (
-    <Card className="p-5 transition-all duration-150 hover:border-slate-300/90 dark:hover:border-slate-700">
+    <Card
+      className={cn(
+        'p-5 transition-all duration-150 hover:border-slate-300/90 dark:hover:border-slate-700',
+        className,
+      )}
+    >
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{title}</p>

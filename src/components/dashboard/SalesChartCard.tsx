@@ -18,10 +18,10 @@ export function SalesChartCard({ data }: { data: RevenuePoint[] }) {
   const [chartType, setChartType] = useState<'area' | 'bar'>('area')
 
   return (
-    <Card className="lg:col-span-2">
+    <Card className="h-full overflow-hidden rounded-2xl shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-slate-200/50 dark:hover:shadow-black/20">
       <CardHeader>
         <div>
-          <CardTitle>Revenue &amp; Sales Overview</CardTitle>
+          <CardTitle className="text-[15px]">Revenue &amp; Sales Overview</CardTitle>
           <CardDescription>Gross revenue vs. net profit across selected period</CardDescription>
         </div>
         <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-800 dark:bg-slate-950">
@@ -52,8 +52,18 @@ export function SalesChartCard({ data }: { data: RevenuePoint[] }) {
         </div>
       </CardHeader>
 
-      <CardContent>
-        <div className="h-[290px] w-full">
+      <CardContent className="pt-4">
+        <div className="mb-3 flex items-center gap-4 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-brand-600" />
+            Revenue
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            Net profit
+          </span>
+        </div>
+        <div className="h-[250px] w-full sm:h-[285px]">
           <ResponsiveContainer width="100%" height="100%">
             {chartType === 'area' ? (
               <AreaChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
