@@ -55,7 +55,7 @@ export function SalesChartCard({ data }: { data: RevenuePoint[] }) {
       <CardContent className="pt-4">
         <div className="mb-3 flex items-center gap-4 text-[11px] font-medium text-slate-500 dark:text-slate-400">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-brand-600" />
+            <span className="h-2 w-2 rounded-full bg-orange-600" />
             Revenue
           </span>
           <span className="inline-flex items-center gap-1.5">

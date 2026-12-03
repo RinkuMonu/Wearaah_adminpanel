@@ -1,8 +1,8 @@
-
 import { useQuery } from '@tanstack/react-query'
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowUpRight,
   IndianRupee,
   Package,
   Plus,
@@ -46,11 +46,10 @@ export function DashboardPage() {
   })
 
   const totalOrdersCount =
-    data?.orderStatusBreakdown.reduce((acc, item) => acc + item.count, 0) || 1
+    data?.orderStatusBreakdown.reduce((total, item) => total + item.count, 0) || 1
 
   return (
     <div className="dashboard-page space-y-7">
-
       {/* Hero Section */}
       <section className="dashboard-enter relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-brand-900 via-brand-800 to-brand-600 px-6 py-7 text-white shadow-xl shadow-brand-900/15 sm:px-8 sm:py-9">
         <div
@@ -100,388 +99,334 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {/* Performance Snapshot */}
       <section aria-label="Store performance metrics" className="space-y-3">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100">
               Performance snapshot
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Key metrics compared with the previous period
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Compared with the previous period
             </p>
           </div>
+          <span className="hidden text-xs text-slate-400 sm:inline">
+            {DATE_OPTIONS.find((option) => option.value === dateRange)?.label}
+          </span>
         </div>
 
         {isLoading || !data ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-36 rounded-2xl" />
+            {Array.from({ length: 4 }).map((_, index) => (
+              <Skeleton key={index} className="h-36 rounded-2xl" />
             ))}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
             <div className="dashboard-enter dashboard-stat" style={{ animationDelay: '50ms' }}>
               <StatCard
-                title="Total Revenue"
+                title="Total revenue"
                 value={formatCurrency(data.kpis.totalRevenue)}
                 delta={data.kpis.revenueDelta}
                 icon={<IndianRupee className="h-5 w-5" />}
-                className="!border-amber-100 !bg-amber-50/90 dark:!border-amber-900/40 dark:!bg-amber-950/30"
-                iconBgClass="bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400"
+                className="!rounded-2xl !border-brand-100 !bg-brand-50/50 dark:!border-brand-500/20 dark:!bg-brand-500/10"
+                iconBgClass="bg-brand-50 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300"
               />
             </div>
-
             <div className="dashboard-enter dashboard-stat" style={{ animationDelay: '100ms' }}>
               <StatCard
-                title="Total Orders"
+                title="Total orders"
                 value={formatCompactNumber(data.kpis.totalOrders)}
                 delta={data.kpis.ordersDelta}
                 icon={<ShoppingBag className="h-5 w-5" />}
-                className="!border-rose-100 !bg-rose-50/90 dark:!border-rose-900/40 dark:!bg-rose-950/30"
-                iconBgClass="bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"
+                iconBgClass="bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300"
               />
             </div>
-
             <div className="dashboard-enter dashboard-stat" style={{ animationDelay: '150ms' }}>
               <StatCard
-                title="Total Customers"
+                title="Total customers"
                 value={formatCompactNumber(data.kpis.totalCustomers)}
                 delta={data.kpis.customersDelta}
                 icon={<Users className="h-5 w-5" />}
-                className="!border-emerald-100 !bg-emerald-50/90 dark:!border-emerald-900/40 dark:!bg-emerald-950/30"
-                iconBgClass="bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400"
+                iconBgClass="bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300"
               />
             </div>
-
             <div className="dashboard-enter dashboard-stat" style={{ animationDelay: '200ms' }}>
               <StatCard
-                title="Active Products"
+                title="Active products"
                 value={String(data.kpis.totalProducts)}
                 delta={data.kpis.productsDelta}
                 icon={<Package className="h-5 w-5" />}
-                className="!border-sky-100 !bg-sky-50/90 dark:!border-sky-900/40 dark:!bg-sky-950/30"
-                iconBgClass="bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400"
+                iconBgClass="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
               />
             </div>
-
           </div>
         )}
       </section>
 
-      {/* Charts + Order Status */}
-      {data && (
-        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-3">
+      {data ? (
+        <>
+          <section aria-label="Sales analytics" className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-3">
+            <div className="dashboard-enter xl:col-span-2" style={{ animationDelay: '100ms' }}>
+              <SalesChartCard data={data.series} />
+            </div>
 
-          <div className="dashboard-enter lg:col-span-2" style={{ animationDelay: '100ms' }}>
-            <SalesChartCard data={data.series} />
-          </div>
-
-          <Card
-            className="dashboard-enter h-full overflow-hidden rounded-2xl shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-slate-200/50 dark:hover:shadow-black/20"
-            style={{ animationDelay: '150ms' }}
-          >
-            <CardHeader>
-              <div>
-                <CardTitle>Order Status Overview</CardTitle>
-                <CardDescription>Current fulfillment distribution</CardDescription>
-              </div>
-
-              <Link
-                to="/orders"
-                className="text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
-              >
-                View all
-              </Link>
-            </CardHeader>
-
-            <CardContent className="space-y-5">
-              {data.orderStatusBreakdown.map((item) => {
-                const pct = Math.round((item.count / totalOrdersCount) * 100)
-
-                return (
-                  <div key={item.status} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <StatusBadge status={item.status} label={item.label} />
-
-                      <span className="font-medium text-slate-700 tabular-nums dark:text-slate-300">
-                        {item.count} ({pct}%)
-                      </span>
-                    </div>
-
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-brand-600 to-violet-500 transition-all duration-700 ease-out"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                )
-              })}
-
-              <div className="mt-4 rounded-xl border border-amber-200/70 bg-amber-50/60 p-3.5 dark:border-amber-900/40 dark:bg-amber-500/5">
-                <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-300">
-                  <AlertTriangle className="h-4 w-4" />
-                  Low-Stock Attention Needed
-                </div>
-
-                <p className="mt-1 text-xs text-amber-700/90 dark:text-amber-400/90">
-                  {data.lowStockProducts.length} SKUs are at or below threshold.
-                </p>
-
-                <Link
-                  to="/inventory"
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-900 hover:underline dark:text-amber-300"
-                >
-                  Restock Inventory <ArrowRight className="h-3 w-3" />
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Bottom Grid: Recent Orders + Top Selling + Low Stock */}
-      {data && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-
-          {/* Top Products & Low Stock */}
-          <div className="order-2 space-y-5 lg:contents">
-
-            {/* Top Selling Products */}
             <Card
-              className="dashboard-enter overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-brand-900 via-brand-800 to-brand-600 text-white shadow-sm lg:col-start-1 lg:row-start-2"
+              className="dashboard-enter h-full overflow-hidden rounded-2xl transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-slate-200/60 dark:hover:shadow-black/20"
               style={{ animationDelay: '150ms' }}
             >
-              <CardHeader className="border-white/10">
-                <CardTitle className="!text-white">Top-Selling Products</CardTitle>
-
+              <CardHeader>
+                <div>
+                  <CardTitle>Order status</CardTitle>
+                  <CardDescription>Fulfillment across all orders</CardDescription>
+                </div>
                 <Link
-                  to="/products"
-                  className="text-xs font-medium text-brand-100 hover:text-white hover:underline"
+                  to="/orders"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700 hover:underline dark:text-brand-300"
                 >
-                  All products
+                  View orders <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </CardHeader>
+              <CardContent className="space-y-5">
+                {data.orderStatusBreakdown.map((item) => {
+                  const percentage = Math.round((item.count / totalOrdersCount) * 100)
 
-              <CardContent className="space-y-3.5">
-                {data.topProducts.map((product) => (
-                  <div
-                    key={product.id}
-                    onClick={() => navigate(`/products/${product.id}`)}
-                    className="flex cursor-pointer items-center gap-3 rounded-xl p-1.5 transition hover:bg-white/10"
-                  >
-                    <img
-                      src={product.images[0]}
-                      alt={product.name}
-                      className="h-10 w-10 rounded-lg border border-white/20 object-cover"
-                    />
-
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-white">
-                        {product.name}
-                      </p>
-
-                      <p className="text-[11px] text-brand-100/75">
-                        {product.salesCount} sold • {formatCurrency(product.price)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-
-            {/* Low Stock Alerts */}
-            <Card
-              className="dashboard-enter overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-brand-900 via-brand-800 to-brand-600 text-white shadow-sm lg:col-start-2 lg:row-start-2"
-              style={{ animationDelay: '200ms' }}
-            >
-              <CardHeader className="border-white/10">
-                <CardTitle className="!text-white">Low-Stock Alerts</CardTitle>
-
-                <Link
-                  to="/inventory"
-                  className="text-xs font-medium text-brand-100 hover:text-white hover:underline"
-                >
-                  Adjust
-                </Link>
-              </CardHeader>
-
-              <CardContent className="space-y-3">
-                {data.lowStockProducts.length === 0 ? (
-                  <p className="text-xs text-brand-100/75">
-                    All SKUs are well stocked.
-                  </p>
-                ) : (
-                  data.lowStockProducts.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-medium text-white">
-                          {item.name}
-                        </p>
-
-                        <p className="font-mono text-[10px] text-brand-100/75">
-                          {item.sku}
-                        </p>
+                  return (
+                    <div key={item.status} className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <StatusBadge status={item.status} label={item.label} />
+                        <span className="font-medium tabular-nums text-slate-600 dark:text-slate-300">
+                          {item.count} <span className="text-slate-400">({percentage}%)</span>
+                        </span>
                       </div>
-
-                      <StatusBadge
-                        status={item.stock === 0 ? 'out_of_stock' : 'pending'}
-                        label={`${item.stock} left`}
-                      />
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                        <div
+                          className="h-full rounded-full bg-brand-600 transition-all duration-700 ease-out"
+                          style={{ width: `${percentage}%` }}
+                        />
+                      </div>
                     </div>
-                  ))
-                )}
+                  )
+                })}
+
+                <div className="rounded-xl border border-orange-200/70 bg-orange-50/70 p-3.5 dark:border-orange-900/40 dark:bg-orange-500/5">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-orange-900 dark:text-orange-300">
+                    <AlertTriangle className="h-4 w-4" />
+                    Stock needs attention
+                  </div>
+                  <p className="mt-1 text-xs leading-5 text-orange-800/80 dark:text-orange-300/80">
+                    {data.lowStockProducts.length} products are at or below their stock threshold.
+                  </p>
+                  <Link
+                    to="/inventory"
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-orange-900 hover:underline dark:text-orange-300"
+                  >
+                    Review inventory <ArrowRight className="h-3 w-3" />
+                  </Link>
+                </div>
               </CardContent>
             </Card>
-          </div>
+          </section>
 
-          {/* Recent Orders - Redesigned */}
-          <Card
-            className="dashboard-enter order-1 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm lg:col-span-2 lg:col-start-1 lg:row-start-1"
-            style={{ animationDelay: '100ms' }}
+          <section
+            aria-label="Recent store activity"
+            className="grid grid-cols-1 items-start gap-5 xl:grid-cols-3"
           >
-            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 bg-slate-50/70 px-5 py-5 sm:px-6">
-              <div>
-                <CardTitle className="text-base font-semibold text-slate-800">
-                  Recent Orders
-                </CardTitle>
-
-                <CardDescription className="mt-1 text-xs text-slate-500">
-                  Monitor your latest customer purchases and transactions
-                </CardDescription>
-              </div>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigate('/orders')}
-                className="rounded-lg border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-100"
-              >
-                Manage Orders
-                <ArrowRight className="ml-1 h-3.5 w-3.5" />
-              </Button>
-            </CardHeader>
-
-           <CardContent className="p-0 overflow-visible">
-  <div className="w-full overflow-x-auto overflow-y-visible">
-              <table className="w-full min-w-[750px] border-collapse text-left">
-
-                  {/* Table Header */}
-                  <thead>
-                    <tr className="bg-slate-100/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      <th className="px-5 py-4 sm:px-6">
-                        Order Details
-                      </th>
-                      <th className="px-4 py-4">
-                        Customer
-                      </th>
-                      <th className="px-4 py-4">
-                        Order Date
-                      </th>
-                      <th className="px-4 py-4">
-                        Status
-                      </th>
-                      <th className="px-5 py-4 text-right sm:px-6">
-                        Amount
-                      </th>
-                    </tr>
-                  </thead>
-
-                  {/* Table Body */}
-               <tbody className="divide-y divide-slate-100">
-  {data.recentOrders.map((order, index) => (
-                      <tr
-                        key={order.id}
-                        onClick={() => navigate(`/orders/${order.id}`)}
-                        className="group cursor-pointer bg-white transition-all duration-200 hover:bg-slate-50"
-                      >
-                        {/* Order Details */}
-                        <td className="px-5 py-4 sm:px-6">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-600 transition-colors group-hover:bg-slate-200">
-                              <ShoppingBag className="h-4 w-4" />
-                            </div>
-
-                            <div>
-                              <p className="text-xs font-semibold text-slate-800 transition-colors group-hover:text-brand-600">
-                                {order.orderNumber}
-                              </p>
-
-                              <p className="mt-0.5 text-[10px] text-slate-400">
-                                Order #{index + 1}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Customer */}
-                        <td className="px-4 py-4">
-                          <div className="flex min-w-[150px] items-center gap-2.5">
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[11px] font-semibold uppercase text-slate-600">
-                              {order.customerName?.charAt(0) || 'C'}
-                            </div>
-
-                            <div className="min-w-0">
-                              <p className="truncate text-xs font-semibold text-slate-700">
-                                {order.customerName}
-                              </p>
-
-                              <p className="mt-0.5 max-w-[150px] truncate text-[10px] text-slate-400">
-                                {order.customerEmail}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Order Date */}
-                        <td className="whitespace-nowrap px-4 py-4">
-                          <p className="text-xs font-medium text-slate-600">
-                            {formatDate(order.createdAt)}
-                          </p>
-                        </td>
-
-                        {/* Status */}
-                        <td className="px-4 py-4">
-                          <StatusBadge status={order.status} />
-                        </td>
-
-                        {/* Amount */}
-                        <td className="whitespace-nowrap px-5 py-4 text-right sm:px-6">
-                          <p className="text-sm font-semibold tabular-nums text-slate-800">
-                            {formatCurrency(order.total)}
-                          </p>
-                        </td>
+            <Card
+              className="dashboard-enter overflow-hidden rounded-2xl xl:col-span-2"
+              style={{ animationDelay: '100ms' }}
+            >
+              <CardHeader className="border-b border-slate-100 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/30">
+                <div>
+                  <CardTitle>Recent orders</CardTitle>
+                  <CardDescription className="mt-1">
+                    The latest purchases from your customers
+                  </CardDescription>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/orders')}
+                  className="rounded-lg"
+                  rightIcon={<ArrowUpRight className="h-3.5 w-3.5" />}
+                >
+                  Manage orders
+                </Button>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="w-full overflow-x-auto">
+                  <table className="w-full min-w-[700px] text-left">
+                    <thead>
+                      <tr className="bg-slate-50/70 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:bg-slate-800/20">
+                        <th className="px-5 py-3.5 sm:px-6">Order</th>
+                        <th className="px-4 py-3.5">Customer</th>
+                        <th className="px-4 py-3.5">Date</th>
+                        <th className="px-4 py-3.5">Status</th>
+                        <th className="px-5 py-3.5 text-right sm:px-6">Total</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                {/* Empty State */}
-                {data.recentOrders.length === 0 && (
-                  <div className="flex flex-col items-center justify-center py-12">
-                    <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100">
-                      <ShoppingBag className="h-5 w-5 text-slate-400" />
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {data.recentOrders.map((order) => (
+                        <tr
+                          key={order.id}
+                          onClick={() => navigate(`/orders/${order.id}`)}
+                          className="group cursor-pointer transition-colors hover:bg-orange-50/50 dark:hover:bg-orange-500/5"
+                        >
+                          <td className="px-5 py-4 sm:px-6">
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-700 transition-colors group-hover:bg-orange-100 dark:bg-orange-500/10 dark:text-orange-300 dark:group-hover:bg-orange-500/20">
+                                <ShoppingBag className="h-4 w-4" />
+                              </span>
+                              <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                {order.orderNumber}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="flex min-w-[150px] items-center gap-2.5">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                {order.customerName?.charAt(0) || 'C'}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block truncate text-xs font-medium text-slate-700 dark:text-slate-200">
+                                  {order.customerName}
+                                </span>
+                                <span className="mt-0.5 block max-w-[150px] truncate text-[10px] text-slate-400">
+                                  {order.customerEmail}
+                                </span>
+                              </span>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-4 text-xs text-slate-500 dark:text-slate-400">
+                            {formatDate(order.createdAt)}
+                          </td>
+                          <td className="px-4 py-4">
+                            <StatusBadge status={order.status} />
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100 sm:px-6">
+                            {formatCurrency(order.total)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {data.recentOrders.length === 0 && (
+                    <div className="flex flex-col items-center justify-center py-12">
+                      <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800">
+                        <ShoppingBag className="h-5 w-5 text-slate-400" />
+                      </span>
+                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        No recent orders
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Your latest orders will appear here.
+                      </p>
                     </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
 
-                    <p className="text-sm font-semibold text-slate-700">
-                      No recent orders
-                    </p>
-
-                    <p className="mt-1 text-xs text-slate-400">
-                      Your latest orders will appear here.
-                    </p>
+            <div className="space-y-5">
+              <Card
+                className="dashboard-enter overflow-hidden rounded-2xl"
+                style={{ animationDelay: '150ms' }}
+              >
+                <CardHeader>
+                  <div>
+                    <CardTitle>Top sellers</CardTitle>
+                    <CardDescription>Most popular this period</CardDescription>
                   </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+                  <Link
+                    to="/products"
+                    className="text-xs font-semibold text-orange-700 hover:underline dark:text-orange-300"
+                  >
+                    All products
+                  </Link>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {data.topProducts.map((product, index) => (
+                    <button
+                      key={product.id}
+                      type="button"
+                      onClick={() => navigate(`/products/${product.id}`)}
+                      className="group flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-orange-50/70 dark:hover:bg-orange-500/5"
+                    >
+                      <span className="relative">
+                        <img
+                          src={product.images[0]}
+                          alt=""
+                          className="h-11 w-11 rounded-xl border border-slate-100 object-cover dark:border-slate-700"
+                        />
+                        <span className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-slate-900 text-[9px] font-semibold text-white dark:border-slate-900">
+                          {index + 1}
+                        </span>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-semibold text-slate-800 group-hover:text-orange-700 dark:text-slate-100 dark:group-hover:text-orange-300">
+                          {product.name}
+                        </span>
+                        <span className="mt-1 block text-[11px] text-slate-500 dark:text-slate-400">
+                          {product.salesCount} sold
+                        </span>
+                      </span>
+                      <span className="text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                        {formatCurrency(product.price)}
+                      </span>
+                    </button>
+                  ))}
+                </CardContent>
+              </Card>
 
-        </div>
+              <Card
+                className="dashboard-enter overflow-hidden rounded-2xl"
+                style={{ animationDelay: '200ms' }}
+              >
+                <CardHeader>
+                  <div>
+                    <CardTitle>Low-stock alerts</CardTitle>
+                    <CardDescription>Items to replenish soon</CardDescription>
+                  </div>
+                  <Link
+                    to="/inventory"
+                    className="text-xs font-semibold text-orange-700 hover:underline dark:text-orange-300"
+                  >
+                    Inventory
+                  </Link>
+                </CardHeader>
+                <CardContent className="space-y-2.5">
+                  {data.lowStockProducts.length === 0 ? (
+                    <p className="rounded-xl bg-emerald-50 px-3 py-3 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                      Everything is well stocked.
+                    </p>
+                  ) : (
+                    data.lowStockProducts.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3 py-2.5 dark:border-slate-800"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-medium text-slate-800 dark:text-slate-100">
+                            {item.name}
+                          </p>
+                          <p className="mt-0.5 font-mono text-[10px] text-slate-400">{item.sku}</p>
+                        </div>
+                        <StatusBadge
+                          status={item.stock === 0 ? 'out_of_stock' : 'pending'}
+                          label={`${item.stock} left`}
+                        />
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </section>
+        </>
+      ) : (
+        <section aria-label="Sales analytics" className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+          <Skeleton className="h-[390px] rounded-2xl xl:col-span-2" />
+          <Skeleton className="h-[390px] rounded-2xl" />
+        </section>
       )}
     </div>
   )

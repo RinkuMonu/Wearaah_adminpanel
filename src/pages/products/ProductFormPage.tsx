@@ -36,6 +36,8 @@ const productSchema = z.object({
 
 type ProductFormValues = z.infer<typeof productSchema>
 
+const MAX_PRODUCT_IMAGES = 5
+
 export function ProductFormPage() {
   const { id } = useParams<{ id: string }>()
   const isEdit = Boolean(id)
@@ -141,12 +143,21 @@ export function ProductFormPage() {
   })
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const input = e.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
     if (!file) return
+    if (images.length >= MAX_PRODUCT_IMAGES) {
+      addToast({ variant: 'warning', title: `A product can have up to ${MAX_PRODUCT_IMAGES} images` })
+      return
+    }
+
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setImages((prev) => [...prev, reader.result as string])
+        setImages((prev) =>
+          prev.length < MAX_PRODUCT_IMAGES ? [...prev, reader.result as string] : prev,
+        )
       }
     }
     reader.readAsDataURL(file)
@@ -190,7 +201,7 @@ export function ProductFormPage() {
       </div>
 
       <form
-        onSubmit={handleSubmit((values) => saveMutation.mutate(values))}
+        onSubmit={handleSubmit((values) => saveMutation.mutate(values as ProductFormValues))}
         className="grid grid-cols-1 gap-6 lg:grid-cols-3"
       >
         {/* Left 2 columns */}
@@ -221,6 +232,9 @@ export function ProductFormPage() {
           <Card>
             <CardHeader>
               <CardTitle>Product Media</CardTitle>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {images.length} / {MAX_PRODUCT_IMAGES} images
+              </span>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -241,11 +255,25 @@ export function ProductFormPage() {
                   </div>
                 ))}
 
-                <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 text-slate-500 transition hover:border-brand-400 hover:text-brand-600 dark:border-slate-800 dark:bg-slate-950/40">
-                  <ImagePlus className="h-5 w-5" />
-                  <span className="text-[11px] font-medium">Upload Image</span>
-                  <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
-                </label>
+                {images.length < MAX_PRODUCT_IMAGES ? (
+                  <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 text-slate-500 transition hover:border-brand-400 hover:text-brand-600 dark:border-slate-800 dark:bg-slate-950/40">
+                    <ImagePlus className="h-5 w-5" />
+                    <span className="text-[11px] font-medium">Upload Image</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+                  </label>
+                ) : (
+                  <div className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-orange-200 bg-orange-50/60 text-center text-orange-700 dark:border-orange-900/50 dark:bg-orange-950/20 dark:text-orange-300">
+                    <ImagePlus className="h-5 w-5" />
+                    <span className="px-3 text-[11px] font-medium">
+                      Maximum of {MAX_PRODUCT_IMAGES} images reached
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="flex gap-2">
@@ -253,15 +281,30 @@ export function ProductFormPage() {
                   type="url"
                   value={imageUrlInput}
                   onChange={(e) => setImageUrlInput(e.target.value)}
-                  placeholder="Or paste an image URL..."
+                  placeholder={
+                    images.length >= MAX_PRODUCT_IMAGES
+                      ? `Maximum of ${MAX_PRODUCT_IMAGES} images reached`
+                      : 'Or paste an image URL...'
+                  }
+                  disabled={images.length >= MAX_PRODUCT_IMAGES}
                   className="h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
                 />
                 <Button
                   variant="outline"
                   size="sm"
+                  disabled={images.length >= MAX_PRODUCT_IMAGES}
                   onClick={() => {
                     if (!imageUrlInput.trim()) return
-                    setImages((prev) => [...prev, imageUrlInput.trim()])
+                    if (images.length >= MAX_PRODUCT_IMAGES) {
+                      addToast({
+                        variant: 'warning',
+                        title: `A product can have up to ${MAX_PRODUCT_IMAGES} images`,
+                      })
+                      return
+                    }
+                    setImages((prev) =>
+                      prev.length < MAX_PRODUCT_IMAGES ? [...prev, imageUrlInput.trim()] : prev,
+                    )
                     setImageUrlInput('')
                   }}
                 >
@@ -421,6 +464,7 @@ export function ProductFormPage() {
                 error={errors.costPerItem?.message}
                 {...register('costPerItem')}
               />
+          
               <InputField
                 label="SKU"
                 required
