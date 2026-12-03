@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
-import { AuditLogsPage } from '@/pages/audit/AuditLogsPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { OtpVerificationPage } from '@/pages/auth/OtpVerificationPage'
@@ -77,7 +76,6 @@ export function AppRouter() {
         <Route path="reports" element={<ReportsPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="settings" element={<SettingsPage />} />
-        <Route path="audit-logs" element={<AuditLogsPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

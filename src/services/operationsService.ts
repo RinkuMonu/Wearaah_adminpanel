@@ -32,7 +32,28 @@ let couponsStore: Coupon[] = [...MOCK_COUPONS]
 const transactionsStore: PaymentTransaction[] = [...MOCK_TRANSACTIONS]
 let staffStore: StaffMember[] = [...MOCK_STAFF]
 let rolesStore: RoleDefinition[] = [...MOCK_ROLES]
-let settingsStore: StoreSettings = structuredClone(MOCK_SETTINGS)
+const SETTINGS_STORAGE_KEY = 'wearaah_store_settings_v1'
+
+function loadStoredSettings(): StoreSettings {
+  const defaults = structuredClone(MOCK_SETTINGS)
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY)
+    if (!raw) return defaults
+    const parsed = JSON.parse(raw) as Partial<StoreSettings>
+    return {
+      general: { ...defaults.general, ...parsed.general },
+      shipping: { ...defaults.shipping, ...parsed.shipping },
+      tax: { ...defaults.tax, ...parsed.tax },
+      payments: { ...defaults.payments, ...parsed.payments },
+      notifications: { ...defaults.notifications, ...parsed.notifications },
+      security: { ...defaults.security, ...parsed.security },
+    }
+  } catch {
+    return defaults
+  }
+}
+
+let settingsStore: StoreSettings = loadStoredSettings()
 const auditLogsStore: AuditLog[] = [...MOCK_AUDIT_LOGS]
 
 const delay = (ms = 160) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -216,8 +237,13 @@ export const settingsService = {
   },
 
   async update(next: StoreSettings): Promise<StoreSettings> {
-    await delay()
+    await delay(260)
     settingsStore = structuredClone(next)
+    try {
+      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settingsStore))
+    } catch {
+      // Ignore storage quota errors in restricted environments
+    }
     return structuredClone(settingsStore)
   },
 }

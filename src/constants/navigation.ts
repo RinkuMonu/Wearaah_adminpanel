@@ -12,7 +12,6 @@ export interface NavItem {
     | 'BarChart3'
     | 'ShieldCheck'
     | 'Settings'
-    | 'History'
   badge?: string
 }
 
@@ -45,7 +44,6 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Staff & Roles', path: '/staff', iconName: 'ShieldCheck' },
       { label: 'Settings', path: '/settings', iconName: 'Settings' },
-      { label: 'Audit Logs', path: '/audit-logs', iconName: 'History' },
     ],
   },
 ]
@@ -64,5 +62,4 @@ export const ROUTE_LABELS: Record<string, string> = {
   reports: 'Reports & Analytics',
   staff: 'Staff & Roles',
   settings: 'Settings',
-  'audit-logs': 'Audit Logs',
 }

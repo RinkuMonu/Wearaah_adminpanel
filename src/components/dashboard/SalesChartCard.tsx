@@ -12,7 +12,7 @@ import {
 import { useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/common'
 import type { RevenuePoint } from '@/types'
-import { cn, formatCurrency } from '@/utils/format'
+import { cn, formatCompactCurrency, formatCurrency } from '@/utils/format'
 
 export function SalesChartCard({ data }: { data: RevenuePoint[] }) {
   const [chartType, setChartType] = useState<'area' | 'bar'>('area')
@@ -69,8 +69,8 @@ export function SalesChartCard({ data }: { data: RevenuePoint[] }) {
               <AreaChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                 <defs>
                   <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
+                    <stop offset="5%" stopColor="var(--color-brand-600)" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="var(--color-brand-600)" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="profitFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#10b981" stopOpacity={0.18} />
@@ -88,7 +88,7 @@ export function SalesChartCard({ data }: { data: RevenuePoint[] }) {
                   tick={{ fontSize: 11, fill: '#64748b' }}
                   axisLine={false}
                   tickLine={false}
-                  tickFormatter={(v: number) => `$${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
+                  tickFormatter={(v: number) => formatCompactCurrency(v)}
                 />
                 <Tooltip
                   contentStyle={{
@@ -103,7 +103,7 @@ export function SalesChartCard({ data }: { data: RevenuePoint[] }) {
                   type="monotone"
                   dataKey="revenue"
                   name="Revenue"
-                  stroke="#4f46e5"
+                  stroke="var(--color-brand-600)"
                   strokeWidth={2.2}
                   fill="url(#revFill)"
                 />
@@ -129,7 +129,7 @@ export function SalesChartCard({ data }: { data: RevenuePoint[] }) {
                   tick={{ fontSize: 11, fill: '#64748b' }}
                   axisLine={false}
                   tickLine={false}
-                  tickFormatter={(v: number) => `$${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
+                  tickFormatter={(v: number) => formatCompactCurrency(v)}
                 />
                 <Tooltip
                   contentStyle={{
@@ -139,7 +139,7 @@ export function SalesChartCard({ data }: { data: RevenuePoint[] }) {
                   }}
                   formatter={(value) => formatCurrency(Number(value ?? 0))}
                 />
-                <Bar dataKey="revenue" name="Revenue" fill="#4f46e5" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="revenue" name="Revenue" fill="var(--color-brand-600)" radius={[6, 6, 0, 0]} />
                 <Bar dataKey="profit" name="Net Profit" fill="#10b981" radius={[6, 6, 0, 0]} />
               </BarChart>
             )}

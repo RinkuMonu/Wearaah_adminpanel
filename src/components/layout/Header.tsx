@@ -15,7 +15,7 @@ import { ROUTE_LABELS } from '@/constants/navigation'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useLayoutStore } from '@/store/useLayoutStore'
 import { useThemeStore } from '@/store/useThemeStore'
-import { cn } from '@/utils/format'
+import { cn, formatCurrency } from '@/utils/format'
 
 const QUICK_ROUTES = [
   { label: 'Dashboard Overview', path: '/' },
@@ -29,7 +29,6 @@ const QUICK_ROUTES = [
   { label: 'Reports & Analytics', path: '/reports' },
   { label: 'Staff & Roles', path: '/staff' },
   { label: 'Store Settings', path: '/settings' },
-  { label: 'Audit Logs', path: '/audit-logs' },
 ]
 
 interface NotificationItem {
@@ -45,7 +44,7 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'n-1',
     title: 'New order #WR-5012 placed',
-    detail: 'Marcus Chen • $509.64 via Credit Card',
+    detail: `Marcus Chen • ${formatCurrency(509.64)} via Credit Card`,
     time: '4m ago',
     unread: true,
     path: '/orders/ord-5012',

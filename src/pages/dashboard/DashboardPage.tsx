@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   AlertTriangle,
   ArrowRight,
-  DollarSign,
+  IndianRupee,
   Package,
   Plus,
   ShoppingBag,
@@ -52,19 +52,19 @@ export function DashboardPage() {
     <div className="dashboard-page space-y-7">
 
       {/* Hero Section */}
-      <section className="dashboard-enter relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-brand-800 px-6 py-7 text-white shadow-xl shadow-indigo-950/10 sm:px-8 sm:py-9">
+      <section className="dashboard-enter relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-brand-900 via-brand-800 to-brand-600 px-6 py-7 text-white shadow-xl shadow-brand-900/15 sm:px-8 sm:py-9">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
         >
-          <div className="absolute -right-16 -top-32 h-80 w-80 rounded-full bg-indigo-400/20 blur-3xl" />
-          <div className="absolute bottom-[-9rem] right-[22%] h-64 w-64 rounded-full bg-violet-400/15 blur-3xl" />
+          <div className="absolute -right-16 -top-32 h-80 w-80 rounded-full bg-brand-400/20 blur-3xl" />
+          <div className="absolute bottom-[-9rem] right-[22%] h-64 w-64 rounded-full bg-brand-300/15 blur-3xl" />
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)] [background-size:22px_22px] opacity-30" />
         </div>
 
         <div className="relative flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium tracking-wide text-indigo-100 backdrop-blur">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium tracking-wide text-brand-100 backdrop-blur">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
               STORE PERFORMANCE
             </div>
@@ -73,7 +73,7 @@ export function DashboardPage() {
               Your store, at a glance
             </h1>
 
-            <p className="mt-2 max-w-xl text-sm leading-6 text-indigo-100/80">
+            <p className="mt-2 max-w-xl text-sm leading-6 text-brand-100/85">
               Track sales, orders, and inventory from one clear view. Here’s what’s happening
               across your store.
             </p>
@@ -84,7 +84,7 @@ export function DashboardPage() {
               value={dateRange}
               onChange={(val) => setDateRange(val as DateRangePreset)}
               options={DATE_OPTIONS}
-              className="[&_select]:h-10 [&_select]:rounded-xl [&_select]:border-white/20 [&_select]:bg-white/10 [&_select]:text-white [&_select]:backdrop-blur [&_select]:focus:border-white/50 [&_svg]:text-indigo-100"
+              className="[&_select]:h-10 [&_select]:rounded-xl [&_select]:border-white/20 [&_select]:bg-white/10 [&_select]:text-white [&_select]:backdrop-blur [&_select]:focus:border-white/50 [&_svg]:text-brand-100"
             />
 
             <Button
@@ -92,7 +92,7 @@ export function DashboardPage() {
               size="md"
               leftIcon={<Plus className="h-4 w-4" />}
               onClick={() => navigate('/products/new')}
-              className="h-10 rounded-xl border-white bg-white px-4 text-slate-900 shadow-lg shadow-slate-950/10 hover:border-white hover:bg-indigo-50 hover:text-indigo-950"
+              className="h-10 rounded-xl border-white bg-white px-4 text-brand-900 shadow-lg shadow-brand-900/10 hover:border-white hover:bg-brand-50 hover:text-brand-900"
             >
               Add Product
             </Button>
@@ -127,7 +127,7 @@ export function DashboardPage() {
                 title="Total Revenue"
                 value={formatCurrency(data.kpis.totalRevenue)}
                 delta={data.kpis.revenueDelta}
-                icon={<DollarSign className="h-5 w-5" />}
+                icon={<IndianRupee className="h-5 w-5" />}
                 className="!border-amber-100 !bg-amber-50/90 dark:!border-amber-900/40 dark:!bg-amber-950/30"
                 iconBgClass="bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400"
               />
@@ -251,7 +251,7 @@ export function DashboardPage() {
 
             {/* Top Selling Products */}
             <Card
-              className="dashboard-enter overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-slate-950 via-indigo-950 to-brand-800 text-white shadow-sm lg:col-start-1 lg:row-start-2"
+              className="dashboard-enter overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-brand-900 via-brand-800 to-brand-600 text-white shadow-sm lg:col-start-1 lg:row-start-2"
               style={{ animationDelay: '150ms' }}
             >
               <CardHeader className="border-white/10">
@@ -259,7 +259,7 @@ export function DashboardPage() {
 
                 <Link
                   to="/products"
-                  className="text-xs font-medium text-indigo-100 hover:text-white hover:underline"
+                  className="text-xs font-medium text-brand-100 hover:text-white hover:underline"
                 >
                   All products
                 </Link>
@@ -270,7 +270,7 @@ export function DashboardPage() {
                   <div
                     key={product.id}
                     onClick={() => navigate(`/products/${product.id}`)}
-                    className="flex cursor-pointer items-center gap-3 rounded-xl p-1.5 transition hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                    className="flex cursor-pointer items-center gap-3 rounded-xl p-1.5 transition hover:bg-white/10"
                   >
                     <img
                       src={product.images[0]}
@@ -283,7 +283,7 @@ export function DashboardPage() {
                         {product.name}
                       </p>
 
-                      <p className="text-[11px] text-indigo-100/70">
+                      <p className="text-[11px] text-brand-100/75">
                         {product.salesCount} sold • {formatCurrency(product.price)}
                       </p>
                     </div>
@@ -294,7 +294,7 @@ export function DashboardPage() {
 
             {/* Low Stock Alerts */}
             <Card
-              className="dashboard-enter overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-slate-950 via-indigo-950 to-brand-800 text-white shadow-sm lg:col-start-2 lg:row-start-2"
+              className="dashboard-enter overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-brand-900 via-brand-800 to-brand-600 text-white shadow-sm lg:col-start-2 lg:row-start-2"
               style={{ animationDelay: '200ms' }}
             >
               <CardHeader className="border-white/10">
@@ -302,7 +302,7 @@ export function DashboardPage() {
 
                 <Link
                   to="/inventory"
-                  className="text-xs font-medium text-indigo-100 hover:text-white hover:underline"
+                  className="text-xs font-medium text-brand-100 hover:text-white hover:underline"
                 >
                   Adjust
                 </Link>
@@ -310,7 +310,7 @@ export function DashboardPage() {
 
               <CardContent className="space-y-3">
                 {data.lowStockProducts.length === 0 ? (
-                  <p className="text-xs text-indigo-100/75">
+                  <p className="text-xs text-brand-100/75">
                     All SKUs are well stocked.
                   </p>
                 ) : (
@@ -324,7 +324,7 @@ export function DashboardPage() {
                           {item.name}
                         </p>
 
-                        <p className="font-mono text-[10px] text-indigo-100/70">
+                        <p className="font-mono text-[10px] text-brand-100/75">
                           {item.sku}
                         </p>
                       </div>

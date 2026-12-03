@@ -2,20 +2,30 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --brand-primary: #0f2547;
+  --brand-primary-hover: #1a3766;
+  --brand-surface-tint: #eef2f8;
+  --surface-page: #f8fafc;
+  --surface-card: #ffffff;
+  --text-primary: #0f172a;
+  --border-subtle: #e2e8f0;
+}
+
 @theme {
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-200: #c7d2fe;
-  --color-brand-300: #a5b4fc;
-  --color-brand-400: #818cf8;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --color-brand-800: #3730a3;
-  --color-brand-900: #312e81;
+  --color-brand-50: #eef2f8;
+  --color-brand-100: #dce5f2;
+  --color-brand-200: #b8cae5;
+  --color-brand-300: #87a6d2;
+  --color-brand-400: #537bb8;
+  --color-brand-500: #2a5394;
+  --color-brand-600: #0f2547;
+  --color-brand-700: #1a3766;
+  --color-brand-800: #0b1c36;
+  --color-brand-900: #071326;
 }
 
 @layer base {
@@ -109,8 +119,8 @@
 
 .dashboard-stat > div:hover {
   transform: translateY(-3px);
-  border-color: rgb(165 180 252 / 0.7);
-  box-shadow: 0 12px 30px rgb(79 70 229 / 0.1);
+  border-color: rgb(135 166 210 / 0.65);
+  box-shadow: 0 12px 30px rgb(15 37 71 / 0.1);
 }
 
 @media (prefers-reduced-motion: reduce) {

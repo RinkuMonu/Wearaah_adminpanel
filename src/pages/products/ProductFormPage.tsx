@@ -18,6 +18,7 @@ import {
 import { productService } from '@/services/productService'
 import { useToastStore } from '@/store/useToastStore'
 import type { ProductStatus, ProductVariant } from '@/types'
+import { CURRENCY_SYMBOL } from '@/utils/format'
 
 const productSchema = z.object({
   name: z.string().min(3, 'Product name must be at least 3 characters'),
@@ -399,7 +400,7 @@ export function ProductFormPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <InputField
-                label="Selling Price ($)"
+                label={`Selling Price (${CURRENCY_SYMBOL})`}
                 type="number"
                 step="0.01"
                 required
@@ -407,14 +408,14 @@ export function ProductFormPage() {
                 {...register('price')}
               />
               <InputField
-                label="Compare-at Price ($)"
+                label={`Compare-at Price (${CURRENCY_SYMBOL})`}
                 type="number"
                 step="0.01"
                 error={errors.compareAtPrice?.message}
                 {...register('compareAtPrice')}
               />
               <InputField
-                label="Cost per Item ($)"
+                label={`Cost per Item (${CURRENCY_SYMBOL})`}
                 type="number"
                 step="0.01"
                 error={errors.costPerItem?.message}

@@ -3,7 +3,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
-  History,
   LayoutDashboard,
   Package,
   Settings,
@@ -30,7 +29,6 @@ const ICON_MAP: Record<NavItem['iconName'], typeof LayoutDashboard> = {
   BarChart3,
   ShieldCheck,
   Settings,
-  History,
 }
 
 function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
@@ -38,7 +36,7 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
 
   return (
     <div className="flex h-full flex-col bg-white dark:bg-slate-900">
-      {/* orange */}
+      {/* Brand */}
       <div className="flex h-16 items-center justify-between border-b border-slate-100 px-4 dark:border-slate-800/80">
         <NavLink
           to="/"
@@ -93,19 +91,30 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                       'group flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors duration-150',
                       collapsed && 'justify-center px-0',
                       isActive
-                        ? 'bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300'
+                        ? 'bg-brand-600 text-white shadow-xs dark:bg-brand-600 dark:text-white'
                         : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100',
                     )
                   }
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && (
+                  {({ isActive }) => (
                     <>
-                      <span className="flex-1 truncate">{item.label}</span>
-                      {item.badge && (
-                        <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 tabular-nums dark:bg-orange-500/20 dark:text-orange-300">
-                          {item.badge}
-                        </span>
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {!collapsed && (
+                        <>
+                          <span className="flex-1 truncate">{item.label}</span>
+                          {item.badge && (
+                            <span
+                              className={cn(
+                                'rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+                                isActive
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300',
+                              )}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                        </>
                       )}
                     </>
                   )}
