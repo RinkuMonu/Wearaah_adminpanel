@@ -1,16 +1,18 @@
-import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react'
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, User } from 'lucide-react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { Button } from '@/components/common'
+import { authService } from '@/services/authService'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useToastStore } from '@/store/useToastStore'
+import { cn } from '@/utils/format'
 
 const loginSchema = z.object({
-  email: z.string().email('Enter a valid work email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  username: z.string().trim().min(1, 'Username is required'),
+  password: z.string().min(1, 'Password is required'),
   rememberMe: z.boolean().optional(),
 })
 
@@ -18,10 +20,10 @@ type LoginFormValues = z.infer<typeof loginSchema>
 
 export function LoginPage() {
   const navigate = useNavigate()
-  const setPendingEmail = useAuthStore((s) => s.setPendingEmail)
   const login = useAuthStore((s) => s.login)
   const addToast = useToastStore((s) => s.addToast)
   const [showPassword, setShowPassword] = useState(false)
+  const [authError, setAuthError] = useState<string | null>(null)
 
   const {
     register,
@@ -30,128 +32,138 @@ export function LoginPage() {
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: 'elena.vance@wearaah.com',
-      password: 'Password123!',
-      rememberMe: true,
+      username: '',
+      password: '',
+      rememberMe: false,
     },
   })
 
   const onSubmit = async (values: LoginFormValues) => {
-    await new Promise((r) => setTimeout(r, 350))
-    setPendingEmail(values.email)
-    addToast({
-      variant: 'info',
-      title: 'Verification required',
-      description: `A 6-digit OTP was sent to ${values.email} (use 123456).`,
-    })
-    navigate('/auth/verify-otp')
-  }
-
-  const handleInstantDemo = () => {
-    login(
-      {
-        id: 'adm-001',
-        name: 'Elena Vance',
-        email: 'elena.vance@wearaah.com',
-        role: 'Super Admin',
-        department: 'Executive Operations',
-        lastLoginAt: new Date().toISOString(),
-      },
-      'demo-jwt-token',
-    )
-    addToast({ variant: 'success', title: 'Signed in as Elena Vance' })
-    navigate('/')
+    if (isSubmitting) return
+    setAuthError(null)
+    try {
+      const response = await authService.login({
+        username: values.username,
+        password: values.password,
+        rememberMe: values.rememberMe,
+      })
+      login(response.user, response.token, Boolean(values.rememberMe))
+      addToast({
+        variant: 'success',
+        title: `Welcome back, ${response.user.name || response.user.username || 'Admin'}`,
+      })
+      navigate('/', { replace: true })
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to sign in. Please check your credentials.'
+      setAuthError(message)
+    }
   }
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-          Sign in to your account
+      <div className="mb-6 text-center">
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          Admin Sign In
         </h1>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Enter your admin credentials to access the Wearaah control plane.
+        <p className="mt-1.5 text-xs text-slate-500">
+          Sign in with your administrator username and password.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      {authError && (
+        <div
+          role="alert"
+          className="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{authError}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
         <div className="space-y-1.5">
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Work Email
+          <label
+            htmlFor="login-username"
+            className="block text-xs font-medium text-slate-700"
+          >
+            Username
           </label>
           <div className="relative">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
-              type="email"
-              {...register('email')}
-              className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
+              id="login-username"
+              type="text"
+              autoComplete="username"
+              placeholder="Enter your username"
+              disabled={isSubmitting}
+              {...register('username', { onChange: () => setAuthError(null) })}
+              className={cn(
+                'w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition hover:border-slate-300 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/15 disabled:bg-slate-50 disabled:text-slate-500',
+                errors.username && 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20',
+              )}
             />
           </div>
-          {errors.email && (
-            <p className="text-xs text-rose-600 dark:text-rose-400">{errors.email.message}</p>
+          {errors.username && (
+            <p className="text-xs text-rose-600">{errors.username.message}</p>
           )}
         </div>
 
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-              Password
-            </label>
-            <Link
-              to="/auth/forgot-password"
-              className="text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
-            >
-              Forgot password?
-            </Link>
-          </div>
+          <label
+            htmlFor="login-password"
+            className="block text-xs font-medium text-slate-700"
+          >
+            Password
+          </label>
           <div className="relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
+              id="login-password"
               type={showPassword ? 'text' : 'password'}
-              {...register('password')}
-              className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-10 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              disabled={isSubmitting}
+              {...register('password', { onChange: () => setAuthError(null) })}
+              className={cn(
+                'w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition hover:border-slate-300 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/15 disabled:bg-slate-50 disabled:text-slate-500',
+                errors.password && 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20',
+              )}
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              aria-label="Toggle password visibility"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              disabled={isSubmitting}
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 transition hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-600/20 cursor-pointer"
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
           {errors.password && (
-            <p className="text-xs text-rose-600 dark:text-rose-400">{errors.password.message}</p>
+            <p className="text-xs text-rose-600">{errors.password.message}</p>
           )}
         </div>
 
-        <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
+        <label className="flex items-center gap-2.5 pt-0.5 text-xs text-slate-600 cursor-pointer select-none">
           <input
             type="checkbox"
+            disabled={isSubmitting}
             {...register('rememberMe')}
-            className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            className="h-4 w-4 rounded border-slate-300 text-brand-600 transition focus:ring-brand-600/30 cursor-pointer"
           />
-          Keep me signed in for 30 days
+          Keep me signed in
         </label>
 
         <Button
           type="submit"
           isLoading={isSubmitting}
-          rightIcon={<ArrowRight className="h-4 w-4" />}
-          className="w-full"
+          disabled={isSubmitting}
+          rightIcon={!isSubmitting ? <ArrowRight className="h-4 w-4" /> : undefined}
+          className="mt-2 w-full"
           size="lg"
         >
-          Continue with 2FA
-        </Button>
-
-        <Button
-          type="button"
-          variant="outline"
-          onClick={handleInstantDemo}
-          className="w-full"
-          size="lg"
-        >
-          Instant Demo Sign In
+          {isSubmitting ? 'Signing in...' : 'Sign In'}
         </Button>
       </form>
     </div>

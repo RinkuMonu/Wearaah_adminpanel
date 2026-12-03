@@ -4,7 +4,6 @@ import { AdminLayout } from '@/layouts/AdminLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
-import { OtpVerificationPage } from '@/pages/auth/OtpVerificationPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { CouponsPage } from '@/pages/coupons/CouponsPage'
 import { CustomerDetailPage } from '@/pages/customers/CustomerDetailPage'
@@ -39,7 +38,6 @@ export function AppRouter() {
         <Route index element={<Navigate to="/auth/login" replace />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="verify-otp" element={<OtpVerificationPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
       </Route>
 

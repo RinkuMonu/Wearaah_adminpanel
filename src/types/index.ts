@@ -21,6 +21,7 @@ export type StaffRole = 'Super Admin' | 'Store Manager' | 'Inventory Lead' | 'Su
 
 export interface AdminUser {
   id: string
+  username?: string
   name: string
   email: string
   role: StaffRole
