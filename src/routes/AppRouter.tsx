@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
+import { BannerFormPage } from '@/pages/banners/BannerFormPage'
+import { BannersPage } from '@/pages/banners/BannersPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
@@ -70,6 +72,11 @@ export function AppRouter() {
 
         {/* Reviews & Ratings */}
         <Route path="reviews" element={<ReviewsPage />} />
+
+        {/* Storefront Banners */}
+        <Route path="banners" element={<BannersPage />} />
+        <Route path="banners/new" element={<BannerFormPage />} />
+        <Route path="banners/:id/edit" element={<BannerFormPage />} />
 
         {/* Operations */}
         <Route path="inventory" element={<InventoryPage />} />

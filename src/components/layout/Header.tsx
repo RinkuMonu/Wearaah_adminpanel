@@ -28,6 +28,7 @@ const QUICK_ROUTES = [
   { label: 'Inventory & Stock', path: '/inventory' },
   { label: 'Coupons & Discounts', path: '/coupons' },
   { label: 'Payments & Transactions', path: '/payments' },
+  { label: 'Banner Management', path: '/banners' },
   { label: 'Reports & Analytics', path: '/reports' },
   { label: 'Staff & Roles', path: '/staff' },
   { label: 'Store Settings', path: '/settings' },

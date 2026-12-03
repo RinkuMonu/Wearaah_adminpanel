@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  Image as ImageIcon,
   LayoutDashboard,
   Package,
   Settings,
@@ -31,6 +32,7 @@ const ICON_MAP: Record<NavItem['iconName'], typeof LayoutDashboard> = {
   ShieldCheck,
   Settings,
   Star,
+  Image: ImageIcon,
 }
 
 function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {

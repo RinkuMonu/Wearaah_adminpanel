@@ -13,6 +13,7 @@ export interface NavItem {
     | 'ShieldCheck'
     | 'Settings'
     | 'Star'
+    | 'Image'
   badge?: string
 }
 
@@ -42,6 +43,12 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    title: 'Storefront',
+    items: [
+      { label: 'Banners', path: '/banners', iconName: 'Image' },
+    ],
+  },
+  {
     title: 'Administration',
     items: [
       { label: 'Staff & Roles', path: '/staff', iconName: 'ShieldCheck' },
@@ -62,6 +69,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   inventory: 'Inventory',
   coupons: 'Coupons & Discounts',
   payments: 'Payments',
+  banners: 'Banner Management',
   reports: 'Reports & Analytics',
   staff: 'Staff & Roles',
   settings: 'Settings',
