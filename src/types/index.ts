@@ -45,6 +45,7 @@ export interface ProductVariant {
   sku: string
   price: number
   stock: number
+  reservedStock?: number
   attributes: Record<string, string>
 }
 
@@ -69,6 +70,7 @@ export interface Product {
   compareAtPrice?: number
   costPerItem: number
   stock: number
+  reservedStock?: number
   lowStockThreshold: number
   status: ProductStatus
   images: string[]
@@ -175,14 +177,25 @@ export type StockAdjustmentReason =
   | 'audit_correction'
   | 'order_fulfillment'
 
+export type StockMovementType =
+  | 'stock_added'
+  | 'stock_removed'
+  | 'manual_adjustment'
+  | 'order_reserved'
+  | 'order_released'
+  | 'order_returned'
+
 export interface InventoryLog {
   id: string
   productId: string
   productName: string
   sku: string
+  variantId?: string
+  variantLabel?: string
   previousStock: number
   change: number
   newStock: number
+  movementType?: StockMovementType
   reason: StockAdjustmentReason
   note: string
   performedBy: string

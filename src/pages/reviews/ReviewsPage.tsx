@@ -1,15 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  AlertTriangle,
   Award,
-  Check,
-  Clock,
   Eye,
   MessageSquare,
   RefreshCw,
   Star,
   Trash2,
-  X,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
@@ -26,27 +22,17 @@ import {
   Pagination,
   SearchInput,
   StatCard,
-  StatusBadge,
   type ColumnDef,
 } from '@/components/common'
 import { useDebounce } from '@/hooks/useDebounce'
 import { ReviewDetailModal, StarRating } from '@/pages/reviews/ReviewDetailModal'
 import { reviewService } from '@/services/reviewService'
 import { useToastStore } from '@/store/useToastStore'
-import type { ProductReview, ReviewStatus } from '@/types'
+import type { ProductReview } from '@/types'
 import { cn, formatDate } from '@/utils/format'
 
-type StatusFilter = ReviewStatus | 'all'
 type DateFilter = 'all' | '7d' | '30d' | '90d'
 type RatingFilter = 'all' | '5' | '4' | '3' | '2' | '1'
-
-const STATUS_TABS: Array<{ label: string; value: StatusFilter }> = [
-  { label: 'All Reviews', value: 'all' },
-  { label: 'Approved', value: 'approved' },
-  { label: 'Pending', value: 'pending' },
-  { label: 'Rejected', value: 'rejected' },
-  { label: 'Reported', value: 'reported' },
-]
 
 const RATING_OPTIONS = [
   { label: 'All Ratings', value: 'all' },
@@ -76,7 +62,6 @@ export function ReviewsPage() {
 
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 200)
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>('all')
   const [dateFilter, setDateFilter] = useState<DateFilter>('all')
   const [referenceNow, setReferenceNow] = useState(() => Date.now())
@@ -89,31 +74,6 @@ export function ReviewsPage() {
   const { data: reviews = [], isLoading, isFetching, refetch } = useQuery({
     queryKey: ['product-reviews'],
     queryFn: () => reviewService.list(),
-  })
-
-  const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: ReviewStatus }) =>
-      reviewService.updateStatus(id, status),
-    onSuccess: (updated) => {
-      queryClient.setQueryData<ProductReview[]>(['product-reviews'], (prev) =>
-        (prev ?? []).map((r) => (r.id === updated.id ? updated : r)),
-      )
-      setSelectedReview((prev) => (prev?.id === updated.id ? updated : prev))
-      const label =
-        updated.status === 'approved'
-          ? 'Review approved'
-          : updated.status === 'rejected'
-            ? 'Review rejected'
-            : 'Review updated'
-      addToast({ variant: 'success', title: label })
-    },
-    onError: (err) => {
-      addToast({
-        variant: 'error',
-        title: 'Action failed',
-        description: err instanceof Error ? err.message : 'Unable to update review.',
-      })
-    },
   })
 
   const deleteMutation = useMutation({
@@ -135,20 +95,17 @@ export function ReviewsPage() {
     },
   })
 
-  // Summary & distribution derived dynamically from all reviews
   const stats = useMemo(() => {
     const total = reviews.length
     const avg =
       total > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / total : 0
     const fiveStar = reviews.filter((r) => r.rating === 5).length
-    const pending = reviews.filter((r) => r.status === 'pending').length
-    const reported = reviews.filter((r) => r.status === 'reported').length
     const distribution = ([5, 4, 3, 2, 1] as const).map((star) => {
       const count = reviews.filter((r) => r.rating === star).length
       const pct = total > 0 ? Math.round((count / total) * 100) : 0
       return { star, count, pct }
     })
-    return { total, avg, fiveStar, pending, reported, distribution }
+    return { total, avg, fiveStar, distribution }
   }, [reviews])
 
   const filteredReviews = useMemo(() => {
@@ -170,12 +127,11 @@ export function ReviewsPage() {
         r.customerName.toLowerCase().includes(q) ||
         r.title.toLowerCase().includes(q) ||
         r.comment.toLowerCase().includes(q)
-      const matchesStatus = statusFilter === 'all' || r.status === statusFilter
       const matchesRating = ratingFilter === 'all' || r.rating === Number(ratingFilter)
       const matchesDate = cutoff === null || new Date(r.createdAt).getTime() >= cutoff
-      return matchesSearch && matchesStatus && matchesRating && matchesDate
+      return matchesSearch && matchesRating && matchesDate
     })
-  }, [reviews, debouncedSearch, statusFilter, ratingFilter, dateFilter, referenceNow])
+  }, [reviews, debouncedSearch, ratingFilter, dateFilter, referenceNow])
 
   const totalPages = Math.max(1, Math.ceil(filteredReviews.length / pageSize))
   const safePage = Math.min(page, totalPages)
@@ -185,14 +141,10 @@ export function ReviewsPage() {
   }, [filteredReviews, safePage, pageSize])
 
   const hasActiveFilters =
-    Boolean(search.trim()) ||
-    statusFilter !== 'all' ||
-    ratingFilter !== 'all' ||
-    dateFilter !== 'all'
+    Boolean(search.trim()) || ratingFilter !== 'all' || dateFilter !== 'all'
 
   const resetFilters = () => {
     setSearch('')
-    setStatusFilter('all')
     setRatingFilter('all')
     setDateFilter('all')
     setPage(1)
@@ -239,7 +191,7 @@ export function ReviewsPage() {
             alt={row.productName}
             className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
           />
-          <span className="max-w-[165px] truncate text-xs font-medium text-slate-800 dark:text-slate-200">
+          <span className="max-w-[180px] truncate text-xs font-medium text-slate-800 dark:text-slate-200">
             {row.productName}
           </span>
         </div>
@@ -261,7 +213,7 @@ export function ReviewsPage() {
       key: 'review',
       header: 'Review',
       render: (row) => (
-        <div className="max-w-[260px]">
+        <div className="max-w-[280px]">
           <p className="truncate text-xs font-medium text-slate-900 dark:text-slate-100">
             {row.title}
           </p>
@@ -279,11 +231,6 @@ export function ReviewsPage() {
       ),
     },
     {
-      key: 'status',
-      header: 'Status',
-      render: (row) => <StatusBadge status={row.status} />,
-    },
-    {
       key: 'actions',
       header: 'Actions',
       align: 'right',
@@ -292,39 +239,14 @@ export function ReviewsPage() {
           className="inline-flex items-center justify-end gap-1"
           onClick={(e) => e.stopPropagation()}
         >
-          <button
-            type="button"
-            title="View Details"
-            aria-label={`View review by ${row.customerName}`}
+          <Button
+            variant="ghost"
+            size="sm"
+            leftIcon={<Eye className="h-3.5 w-3.5" />}
             onClick={() => setSelectedReview(row)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-brand-50 hover:text-brand-700 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
           >
-            <Eye className="h-3.5 w-3.5" />
-          </button>
-          {(row.status === 'pending' || row.status === 'reported') && (
-            <button
-              type="button"
-              title="Approve Review"
-              aria-label={`Approve review by ${row.customerName}`}
-              disabled={statusMutation.isPending}
-              onClick={() => statusMutation.mutate({ id: row.id, status: 'approved' })}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10 cursor-pointer"
-            >
-              <Check className="h-3.5 w-3.5" />
-            </button>
-          )}
-          {row.status !== 'rejected' && (
-            <button
-              type="button"
-              title="Reject Review"
-              aria-label={`Reject review by ${row.customerName}`}
-              disabled={statusMutation.isPending}
-              onClick={() => statusMutation.mutate({ id: row.id, status: 'rejected' })}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-amber-600 transition hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-500/10 cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
+            View
+          </Button>
           <button
             type="button"
             title="Delete Review"
@@ -377,7 +299,7 @@ export function ReviewsPage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           title="Total Reviews"
           value={String(stats.total)}
@@ -394,18 +316,6 @@ export function ReviewsPage() {
           value={String(stats.fiveStar)}
           icon={<Award className="h-5 w-5" />}
           iconBgClass="bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"
-        />
-        <StatCard
-          title="Pending Reviews"
-          value={String(stats.pending)}
-          icon={<Clock className="h-5 w-5" />}
-          iconBgClass="bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400"
-        />
-        <StatCard
-          title="Reported Reviews"
-          value={String(stats.reported)}
-          icon={<AlertTriangle className="h-5 w-5" />}
-          iconBgClass="bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"
         />
       </div>
 
@@ -448,47 +358,8 @@ export function ReviewsPage() {
 
       {/* Reviews Table Card */}
       <Card>
-        {/* Status Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-5 pt-4 pb-3 dark:border-slate-800">
-          {STATUS_TABS.map((tab) => {
-            const count =
-              tab.value === 'all'
-                ? reviews.length
-                : reviews.filter((r) => r.status === tab.value).length
-            const isActive = statusFilter === tab.value
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(tab.value)
-                  setPage(1)
-                }}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer',
-                  isActive
-                    ? 'bg-brand-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800',
-                )}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={cn(
-                    'rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
-                    isActive
-                      ? 'bg-white/20 text-white'
-                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
-                  )}
-                >
-                  {count}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
         {/* Search & Rating Filter */}
-        <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
           <SearchInput
             value={search}
             onChange={(val) => {
@@ -571,9 +442,7 @@ export function ReviewsPage() {
       <ReviewDetailModal
         review={selectedReview}
         onClose={() => setSelectedReview(null)}
-        isMutating={statusMutation.isPending || deleteMutation.isPending}
-        onApprove={(rev) => statusMutation.mutate({ id: rev.id, status: 'approved' })}
-        onReject={(rev) => statusMutation.mutate({ id: rev.id, status: 'rejected' })}
+        isMutating={deleteMutation.isPending}
         onDelete={(rev) => setDeleteTarget(rev)}
       />
 

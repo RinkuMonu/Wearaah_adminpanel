@@ -1,5 +1,5 @@
-import { AlertTriangle, BadgeCheck, Check, Star, Trash2, X } from 'lucide-react'
-import { Button, Modal, StatusBadge } from '@/components/common'
+import { BadgeCheck, Star, Trash2 } from 'lucide-react'
+import { Button, Modal } from '@/components/common'
 import type { ProductReview } from '@/types'
 import { cn, formatDateTime } from '@/utils/format'
 
@@ -25,8 +25,6 @@ export function StarRating({ rating, size = 'sm' }: { rating: number; size?: 'sm
 export interface ReviewDetailModalProps {
   review: ProductReview | null
   onClose: () => void
-  onApprove: (review: ProductReview) => void
-  onReject: (review: ProductReview) => void
   onDelete: (review: ProductReview) => void
   isMutating?: boolean
 }
@@ -34,8 +32,6 @@ export interface ReviewDetailModalProps {
 export function ReviewDetailModal({
   review,
   onClose,
-  onApprove,
-  onReject,
   onDelete,
   isMutating = false,
 }: ReviewDetailModalProps) {
@@ -48,7 +44,7 @@ export function ReviewDetailModal({
       size="lg"
       footer={
         review ? (
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <div className="flex w-full items-center justify-between gap-2">
             <Button
               variant="danger"
               size="sm"
@@ -58,72 +54,47 @@ export function ReviewDetailModal({
             >
               Delete Review
             </Button>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {review.status !== 'rejected' && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<X className="h-3.5 w-3.5" />}
-                  disabled={isMutating}
-                  onClick={() => onReject(review)}
-                >
-                  Reject Review
-                </Button>
-              )}
-              {review.status !== 'approved' && (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  leftIcon={<Check className="h-3.5 w-3.5" />}
-                  isLoading={isMutating}
-                  onClick={() => onApprove(review)}
-                >
-                  Approve Review
-                </Button>
-              )}
-            </div>
+            <Button variant="outline" size="sm" onClick={onClose} disabled={isMutating}>
+              Close
+            </Button>
           </div>
         ) : null
       }
     >
       {review && (
         <div className="space-y-5">
-          {/* Customer & Status Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-            <div className="flex items-center gap-3">
-              {review.customerAvatar ? (
-                <img
-                  src={review.customerAvatar}
-                  alt={review.customerName}
-                  className="h-11 w-11 rounded-full border border-slate-200 object-cover dark:border-slate-700"
-                />
-              ) : (
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">
-                  {review.customerName
-                    .split(' ')
-                    .map((n) => n[0])
-                    .join('')
-                    .slice(0, 2)
-                    .toUpperCase()}
-                </div>
-              )}
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    {review.customerName}
-                  </p>
-                  {review.verifiedPurchase && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
-                      <BadgeCheck className="h-3 w-3" />
-                      Verified Buyer
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{review.customerEmail}</p>
+          {/* Customer Profile */}
+          <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+            {review.customerAvatar ? (
+              <img
+                src={review.customerAvatar}
+                alt={review.customerName}
+                className="h-11 w-11 rounded-full border border-slate-200 object-cover dark:border-slate-700"
+              />
+            ) : (
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">
+                {review.customerName
+                  .split(' ')
+                  .map((n) => n[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase()}
               </div>
+            )}
+            <div>
+              <div className="flex items-center gap-1.5">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  {review.customerName}
+                </p>
+                {review.verifiedPurchase && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                    <BadgeCheck className="h-3 w-3" />
+                    Verified Buyer
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{review.customerEmail}</p>
             </div>
-            <StatusBadge status={review.status} />
           </div>
 
           {/* Product Info */}
@@ -148,17 +119,6 @@ export function ReviewDetailModal({
               </div>
             </div>
           </div>
-
-          {/* Report Reason Alert */}
-          {review.status === 'reported' && review.reportReason && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <div>
-                <p className="font-semibold">Reported Reason</p>
-                <p className="mt-0.5">{review.reportReason}</p>
-              </div>
-            </div>
-          )}
 
           {/* Full Review Content */}
           <div className="space-y-1.5">
