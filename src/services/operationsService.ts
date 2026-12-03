@@ -24,6 +24,7 @@ import type {
   StaffMember,
   StaffRole,
   StockAdjustmentReason,
+  StockMovementType,
   StoreSettings,
 } from '@/types'
 
@@ -32,7 +33,28 @@ let couponsStore: Coupon[] = [...MOCK_COUPONS]
 const transactionsStore: PaymentTransaction[] = [...MOCK_TRANSACTIONS]
 let staffStore: StaffMember[] = [...MOCK_STAFF]
 let rolesStore: RoleDefinition[] = [...MOCK_ROLES]
-let settingsStore: StoreSettings = structuredClone(MOCK_SETTINGS)
+const SETTINGS_STORAGE_KEY = 'wearaah_store_settings_v1'
+
+function loadStoredSettings(): StoreSettings {
+  const defaults = structuredClone(MOCK_SETTINGS)
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY)
+    if (!raw) return defaults
+    const parsed = JSON.parse(raw) as Partial<StoreSettings>
+    return {
+      general: { ...defaults.general, ...parsed.general },
+      shipping: { ...defaults.shipping, ...parsed.shipping },
+      tax: { ...defaults.tax, ...parsed.tax },
+      payments: { ...defaults.payments, ...parsed.payments },
+      notifications: { ...defaults.notifications, ...parsed.notifications },
+      security: { ...defaults.security, ...parsed.security },
+    }
+  } catch {
+    return defaults
+  }
+}
+
+let settingsStore: StoreSettings = loadStoredSettings()
 const auditLogsStore: AuditLog[] = [...MOCK_AUDIT_LOGS]
 
 const delay = (ms = 160) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -76,35 +98,96 @@ export const dashboardService = {
 export const inventoryService = {
   async listLogs(): Promise<InventoryLog[]> {
     await delay()
-    return inventoryLogsStore
+    return structuredClone(inventoryLogsStore)
   },
 
   async adjustStock(params: {
     productId: string
-    change: number
+    variantId?: string
+    mode?: 'add' | 'remove' | 'set'
+    quantity?: number
+    change?: number
     reason: StockAdjustmentReason
+    movementType?: StockMovementType
     note: string
     performedBy: string
   }): Promise<InventoryLog> {
     await delay()
     const product = await productService.getById(params.productId)
     if (!product) throw new Error('Product not found')
-    const previousStock = product.stock
-    const newStock = Math.max(0, previousStock + params.change)
+
+    const mode = params.mode ?? 'add'
+    let previousStock = product.stock
+    let targetSku = product.sku
+    let variantLabel: string | undefined
+    let nextVariants = product.variants
+
+    if (params.variantId) {
+      const variant = product.variants.find((v) => v.id === params.variantId)
+      if (!variant) throw new Error('Product variant not found')
+      previousStock = variant.stock
+      targetSku = variant.sku
+      const size = variant.attributes.Size ?? variant.attributes.size
+      const color = variant.attributes.Color ?? variant.attributes.Colour ?? variant.attributes.color
+      variantLabel = [size, color].filter(Boolean).join(' / ') || variant.name
+    }
+
+    let nextStock = previousStock
+    if (params.quantity !== undefined) {
+      if (mode === 'add') nextStock = previousStock + params.quantity
+      else if (mode === 'remove') nextStock = previousStock - params.quantity
+      else nextStock = params.quantity
+    } else if (params.change !== undefined) {
+      nextStock = previousStock + params.change
+    }
+
+    if (nextStock < 0) {
+      throw new Error('Cannot remove more stock than is currently available.')
+    }
+
+    let totalProductStock = nextStock
+    if (params.variantId) {
+      nextVariants = product.variants.map((v) =>
+        v.id === params.variantId ? { ...v, stock: nextStock } : v,
+      )
+      totalProductStock = nextVariants.reduce((sum, v) => sum + v.stock, 0)
+    }
 
     await productService.update(product.id, {
-      stock: newStock,
-      status: newStock === 0 ? 'out_of_stock' : product.status === 'out_of_stock' ? 'active' : product.status,
+      stock: totalProductStock,
+      variants: nextVariants,
+      status:
+        totalProductStock === 0
+          ? 'out_of_stock'
+          : product.status === 'out_of_stock'
+            ? 'active'
+            : product.status,
     })
+
+    const delta = nextStock - previousStock
+    const resolvedMovement: StockMovementType =
+      params.movementType ??
+      (mode === 'set'
+        ? 'manual_adjustment'
+        : delta > 0
+          ? params.reason === 'returned'
+            ? 'order_returned'
+            : 'stock_added'
+          : delta < 0
+            ? 'stock_removed'
+            : 'manual_adjustment')
 
     const log: InventoryLog = {
       id: `inv-${Date.now()}`,
       productId: product.id,
       productName: product.name,
-      sku: product.sku,
+      sku: targetSku,
+      variantId: params.variantId,
+      variantLabel,
       previousStock,
-      change: newStock - previousStock,
-      newStock,
+      change: delta,
+      newStock: nextStock,
+      movementType: resolvedMovement,
       reason: params.reason,
       note: params.note,
       performedBy: params.performedBy,
@@ -112,6 +195,11 @@ export const inventoryService = {
     }
     inventoryLogsStore = [log, ...inventoryLogsStore]
     return log
+  },
+
+  async updateThreshold(productId: string, lowStockThreshold: number): Promise<void> {
+    await delay(100)
+    await productService.update(productId, { lowStockThreshold })
   },
 }
 
@@ -216,8 +304,13 @@ export const settingsService = {
   },
 
   async update(next: StoreSettings): Promise<StoreSettings> {
-    await delay()
+    await delay(260)
     settingsStore = structuredClone(next)
+    try {
+      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settingsStore))
+    } catch {
+      // Ignore storage quota errors in restricted environments
+    }
     return structuredClone(settingsStore)
   },
 }

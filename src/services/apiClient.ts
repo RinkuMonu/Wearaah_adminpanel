@@ -13,9 +13,10 @@ export const apiClient = axios.create({
 })
 
 apiClient.interceptors.request.use((config) => {
-  const raw = localStorage.getItem('wearaah_auth_token')
-  if (raw) {
-    config.headers.Authorization = `Bearer ${raw}`
+  const token =
+    localStorage.getItem('wearaah_auth_token') ?? sessionStorage.getItem('wearaah_auth_token')
+  if (token && token !== 'demo-jwt-token') {
+    config.headers.Authorization = `Bearer ${token}`
   }
   return config
 })

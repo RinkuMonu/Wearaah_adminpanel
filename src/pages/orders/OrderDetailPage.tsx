@@ -25,7 +25,7 @@ import {
 import { orderService } from '@/services/orderService'
 import { useToastStore } from '@/store/useToastStore'
 import type { OrderStatus } from '@/types'
-import { formatCurrency, formatDateTime } from '@/utils/format'
+import { CURRENCY_SYMBOL, formatCurrency, formatDateTime } from '@/utils/format'
 
 export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -440,7 +440,7 @@ export function OrderDetailPage() {
       >
         <div className="space-y-4">
           <InputField
-            label="Refund Amount ($)"
+            label={`Refund Amount (${CURRENCY_SYMBOL})`}
             type="number"
             step="0.01"
             max={order.total}

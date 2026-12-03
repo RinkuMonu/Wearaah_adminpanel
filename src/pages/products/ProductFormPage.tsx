@@ -18,6 +18,7 @@ import {
 import { productService } from '@/services/productService'
 import { useToastStore } from '@/store/useToastStore'
 import type { ProductStatus, ProductVariant } from '@/types'
+import { CURRENCY_SYMBOL } from '@/utils/format'
 
 const productSchema = z.object({
   name: z.string().min(3, 'Product name must be at least 3 characters'),
@@ -25,7 +26,7 @@ const productSchema = z.object({
   categoryId: z.string().min(1, 'Select a category'),
   description: z.string().min(10, 'Description must be at least 10 characters'),
   price: z.coerce.number().positive('Price must be greater than 0'),
-  discountAtPrice: z.coerce.number().nonnegative().optional(),
+  compareAtPrice: z.coerce.number().nonnegative().optional(),
   costPerItem: z.coerce.number().nonnegative('Cost must be 0 or greater'),
   stock: z.coerce.number().int().nonnegative('Stock must be 0 or greater'),
   lowStockThreshold: z.coerce.number().int().nonnegative(),
@@ -74,7 +75,7 @@ export function ProductFormPage() {
       categoryId: 'cat-1',
       description: '',
       price: 99,
-      discountAtPrice: 0,
+      compareAtPrice: 0,
       costPerItem: 35,
       stock: 25,
       lowStockThreshold: 10,
@@ -91,7 +92,7 @@ export function ProductFormPage() {
         categoryId: existingProduct.categoryId,
         description: existingProduct.description,
         price: existingProduct.price,
-        discountAtPrice: existingProduct.discountAtPrice ?? 0,
+        compareAtPrice: existingProduct.compareAtPrice ?? 0,
         costPerItem: existingProduct.costPerItem,
         stock: existingProduct.stock,
         lowStockThreshold: existingProduct.lowStockThreshold,
@@ -114,7 +115,7 @@ export function ProductFormPage() {
         categoryName: cat?.name ?? 'Essentials',
         description: values.description,
         price: values.price,
-        discountAtPrice: values.discountAtPrice || undefined,
+        compareAtPrice: values.compareAtPrice || undefined,
         costPerItem: values.costPerItem,
         stock: values.stock,
         lowStockThreshold: values.lowStockThreshold,
@@ -200,7 +201,7 @@ export function ProductFormPage() {
       </div>
 
       <form
-        onSubmit={handleSubmit((values) => saveMutation.mutate(values))}
+        onSubmit={handleSubmit((values) => saveMutation.mutate(values as ProductFormValues))}
         className="grid grid-cols-1 gap-6 lg:grid-cols-3"
       >
         {/* Left 2 columns */}
@@ -442,7 +443,7 @@ export function ProductFormPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <InputField
-                label="Selling Price (₹)"
+                label={`Selling Price (${CURRENCY_SYMBOL})`}
                 type="number"
                 step="0.01"
                 required
@@ -450,11 +451,18 @@ export function ProductFormPage() {
                 {...register('price')}
               />
               <InputField
-                label="Discount on the Product (₹)"
+                label={`Compare-at Price (${CURRENCY_SYMBOL})`}
                 type="number"
                 step="0.01"
-                error={errors.discountAtPrice?.message}
-                {...register('discountAtPrice')}
+                error={errors.compareAtPrice?.message}
+                {...register('compareAtPrice')}
+              />
+              <InputField
+                label={`Cost per Item (${CURRENCY_SYMBOL})`}
+                type="number"
+                step="0.01"
+                error={errors.costPerItem?.message}
+                {...register('costPerItem')}
               />
           
               <InputField
