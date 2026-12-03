@@ -93,7 +93,7 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                       'group flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors duration-150',
                       collapsed && 'justify-center px-0',
                       isActive
-                        ? 'bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300'
+                        ? 'bg-orange-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
                         : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100',
                     )
                   }
@@ -103,7 +103,7 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                     <>
                       <span className="flex-1 truncate">{item.label}</span>
                       {item.badge && (
-                        <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 tabular-nums dark:bg-orange-500/20 dark:text-orange-300">
+                        <span className="rounded-full bg-brand-100 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 tabular-nums dark:bg-orange-500/20 dark:text-orange-300">
                           {item.badge}
                         </span>
                       )}

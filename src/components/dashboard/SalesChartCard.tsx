@@ -55,7 +55,7 @@ export function SalesChartCard({ data }: { data: RevenuePoint[] }) {
       <CardContent className="pt-4">
         <div className="mb-3 flex items-center gap-4 text-[11px] font-medium text-slate-500 dark:text-slate-400">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-brand-600" />
+            <span className="h-2 w-2 rounded-full bg-orange-600" />
             Revenue
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -69,8 +69,8 @@ export function SalesChartCard({ data }: { data: RevenuePoint[] }) {
               <AreaChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                 <defs>
                   <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#ea580c" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="#ea580c" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="profitFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#10b981" stopOpacity={0.18} />
@@ -103,7 +103,7 @@ export function SalesChartCard({ data }: { data: RevenuePoint[] }) {
                   type="monotone"
                   dataKey="revenue"
                   name="Revenue"
-                  stroke="#4f46e5"
+                  stroke="#ea580c"
                   strokeWidth={2.2}
                   fill="url(#revFill)"
                 />
@@ -139,7 +139,7 @@ export function SalesChartCard({ data }: { data: RevenuePoint[] }) {
                   }}
                   formatter={(value) => formatCurrency(Number(value ?? 0))}
                 />
-                <Bar dataKey="revenue" name="Revenue" fill="#4f46e5" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="revenue" name="Revenue" fill="#ea580c" radius={[6, 6, 0, 0]} />
                 <Bar dataKey="profit" name="Net Profit" fill="#10b981" radius={[6, 6, 0, 0]} />
               </BarChart>
             )}
