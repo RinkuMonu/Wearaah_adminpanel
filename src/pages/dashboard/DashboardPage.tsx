@@ -84,7 +84,7 @@ export function DashboardPage() {
               value={dateRange}
               onChange={(val) => setDateRange(val as DateRangePreset)}
               options={DATE_OPTIONS}
-              className="[&_select]:h-10 [&_select]:rounded-xl [&_select]:border-white/20 [&_select]:bg-white/10 [&_select]:text-white [&_select]:backdrop-blur [&_select]:focus:border-white/50 [&_svg]:text-brand-100"
+              variant="hero"
             />
 
             <Button
