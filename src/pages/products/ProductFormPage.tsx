@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ImagePlus, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowLeft, ImagePlus, Plus, Star, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
@@ -36,7 +36,30 @@ const productSchema = z.object({
 
 type ProductFormValues = z.infer<typeof productSchema>
 
-const MAX_PRODUCT_IMAGES = 5
+const MAX_PRODUCT_IMAGES = 10
+const ACCEPTED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const ACCEPTED_EXTENSIONS = /\.(jpe?g|png|webp)$/i
+
+function isSupportedImageFile(file: File): boolean {
+  if (file.size <= 0) return false
+  if (ACCEPTED_MIME_TYPES.has(file.type)) return true
+  return ACCEPTED_EXTENSIONS.test(file.name)
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result)
+      } else {
+        reject(new Error(`Unable to read "${file.name}".`))
+      }
+    }
+    reader.onerror = () => reject(new Error(`Failed to load "${file.name}".`))
+    reader.readAsDataURL(file)
+  })
+}
 
 export function ProductFormPage() {
   const { id } = useParams<{ id: string }>()
@@ -49,7 +72,9 @@ export function ProductFormPage() {
     'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=400&h=400&fit=crop',
   ])
   const [imageUrlInput, setImageUrlInput] = useState('')
+  const [mediaError, setMediaError] = useState<string | null>(null)
   const [variants, setVariants] = useState<ProductVariant[]>([])
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
@@ -142,25 +167,133 @@ export function ProductFormPage() {
     },
   })
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.currentTarget
-    const file = input.files?.[0]
+    const selectedFiles = Array.from(input.files ?? [])
     input.value = ''
-    if (!file) return
-    if (images.length >= MAX_PRODUCT_IMAGES) {
-      addToast({ variant: 'warning', title: `A product can have up to ${MAX_PRODUCT_IMAGES} images` })
+    setMediaError(null)
+
+    if (selectedFiles.length === 0) return
+
+    const remainingSlots = MAX_PRODUCT_IMAGES - images.length
+    if (remainingSlots <= 0) {
+      const msg = `Maximum of ${MAX_PRODUCT_IMAGES} images per product reached. Remove an image before adding more.`
+      setMediaError(msg)
+      addToast({ variant: 'warning', title: msg })
       return
     }
 
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImages((prev) =>
-          prev.length < MAX_PRODUCT_IMAGES ? [...prev, reader.result as string] : prev,
-        )
+    const validFiles: File[] = []
+    const invalidNames: string[] = []
+
+    for (const file of selectedFiles) {
+      if (isSupportedImageFile(file)) {
+        validFiles.push(file)
+      } else {
+        invalidNames.push(file.name)
       }
     }
-    reader.readAsDataURL(file)
+
+    if (invalidNames.length > 0) {
+      const msg = `Unsupported or invalid file(s): ${invalidNames.join(', ')}. Please upload JPG, JPEG, PNG, or WEBP images.`
+      setMediaError(msg)
+      addToast({ variant: 'error', title: 'Invalid image format', description: msg })
+    }
+
+    if (validFiles.length === 0) return
+
+    let exceededLimit = false
+    let filesToProcess = validFiles
+    if (validFiles.length > remainingSlots) {
+      exceededLimit = true
+      filesToProcess = validFiles.slice(0, remainingSlots)
+    }
+
+    try {
+      const dataUrls = await Promise.all(filesToProcess.map(readFileAsDataUrl))
+      let duplicateCount = 0
+      let addedCount = 0
+
+      setImages((prev) => {
+        const next = [...prev]
+        for (const url of dataUrls) {
+          if (next.length >= MAX_PRODUCT_IMAGES) break
+          if (next.includes(url)) {
+            duplicateCount += 1
+          } else {
+            next.push(url)
+            addedCount += 1
+          }
+        }
+        return next
+      })
+
+      if (duplicateCount > 0) {
+        addToast({
+          variant: 'info',
+          title: 'Duplicate image skipped',
+          description: `${duplicateCount} duplicate image${duplicateCount > 1 ? 's were' : ' was'} already added.`,
+        })
+      }
+
+      if (exceededLimit) {
+        const msg = `You can upload up to ${MAX_PRODUCT_IMAGES} images per product. Added ${addedCount} image${addedCount === 1 ? '' : 's'} to fill remaining slots.`
+        setMediaError(msg)
+        addToast({ variant: 'warning', title: 'Image limit reached', description: msg })
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to read selected image file(s).'
+      setMediaError(msg)
+      addToast({ variant: 'error', title: 'Upload failed', description: msg })
+    }
+  }
+
+  const handleSetPrimaryImage = (index: number) => {
+    if (index === 0) return
+    setImages((prev) => {
+      const target = prev[index]
+      if (!target) return prev
+      return [target, ...prev.filter((_, i) => i !== index)]
+    })
+    addToast({ variant: 'success', title: 'Primary product image updated' })
+  }
+
+  const handleRemoveImage = (index: number) => {
+    setMediaError(null)
+    setImages((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  const handleAddImageUrl = () => {
+    const trimmed = imageUrlInput.trim()
+    setMediaError(null)
+    if (!trimmed) return
+
+    if (images.length >= MAX_PRODUCT_IMAGES) {
+      const msg = `Maximum of ${MAX_PRODUCT_IMAGES} images per product reached.`
+      setMediaError(msg)
+      addToast({ variant: 'warning', title: msg })
+      return
+    }
+
+    try {
+      const parsed = new URL(trimmed)
+      if (!['http:', 'https:'].includes(parsed.protocol)) {
+        setMediaError('Image URL must start with https:// or http://')
+        return
+      }
+    } catch {
+      setMediaError('Enter a valid image URL.')
+      return
+    }
+
+    if (images.includes(trimmed)) {
+      setMediaError('This image URL is already added.')
+      addToast({ variant: 'info', title: 'Duplicate image URL skipped' })
+      return
+    }
+
+    setImages((prev) => [...prev, trimmed])
+    setImageUrlInput('')
   }
 
   const addVariantRow = () => {
@@ -231,48 +364,100 @@ export function ProductFormPage() {
           {/* Media Upload UI */}
           <Card>
             <CardHeader>
-              <CardTitle>Product Media</CardTitle>
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                {images.length} / {MAX_PRODUCT_IMAGES} images
-              </span>
+              <div>
+                <CardTitle>Product Media</CardTitle>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Upload JPG, JPEG, PNG, or WEBP images. The first image is used as the primary cover.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-semibold text-slate-600 tabular-nums dark:text-slate-300">
+                  {images.length}/{MAX_PRODUCT_IMAGES} Images Uploaded
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<ImagePlus className="h-3.5 w-3.5" />}
+                  disabled={images.length >= MAX_PRODUCT_IMAGES}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  Add Images
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {images.map((src, idx) => (
-                  <div
-                    key={idx}
-                    className="group relative aspect-square overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950"
-                  >
-                    <img src={src} alt={`Product ${idx + 1}`} className="h-full w-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
-                      aria-label="Remove image"
-                      className="absolute right-1.5 top-1.5 rounded-lg bg-slate-900/75 p-1 text-white opacity-0 transition group-hover:opacity-100 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                multiple
+                onChange={handleFileUpload}
+                className="hidden"
+              />
 
-                {images.length < MAX_PRODUCT_IMAGES ? (
-                  <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 text-slate-500 transition hover:border-brand-400 hover:text-brand-600 dark:border-slate-800 dark:bg-slate-950/40">
+              {mediaError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+                >
+                  {mediaError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                {images.map((src, idx) => {
+                  const isPrimary = idx === 0
+                  return (
+                    <div
+                      key={`${src.slice(0, 48)}-${idx}`}
+                      className="group relative aspect-square overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950"
+                    >
+                      <img
+                        src={src}
+                        alt={`Product ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+
+                      {isPrimary && (
+                        <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-brand-600 px-2 py-0.5 text-[10px] font-semibold text-white shadow-xs">
+                          <Star className="h-2.5 w-2.5 fill-current" />
+                          Primary
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveImage(idx)}
+                        aria-label={`Remove image ${idx + 1}`}
+                        className="absolute right-1.5 top-1.5 rounded-lg bg-slate-900/80 p-1.5 text-white opacity-100 transition hover:bg-rose-600 sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+
+                      {!isPrimary && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetPrimaryImage(idx)}
+                          className="absolute inset-x-1.5 bottom-1.5 rounded-lg bg-slate-900/80 px-2 py-1 text-[10px] font-medium text-white opacity-100 transition hover:bg-brand-600 sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer"
+                        >
+                          Set Primary
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+
+                {images.length < MAX_PRODUCT_IMAGES && (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 p-2 text-center text-slate-500 transition hover:border-brand-500 hover:bg-brand-50/40 hover:text-brand-700 dark:border-slate-800 dark:bg-slate-950/40"
+                  >
                     <ImagePlus className="h-5 w-5" />
-                    <span className="text-[11px] font-medium">Upload Image</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </label>
-                ) : (
-                  <div className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-orange-200 bg-orange-50/60 text-center text-orange-700 dark:border-orange-900/50 dark:bg-orange-950/20 dark:text-orange-300">
-                    <ImagePlus className="h-5 w-5" />
-                    <span className="px-3 text-[11px] font-medium">
-                      Maximum of {MAX_PRODUCT_IMAGES} images reached
-                    </span>
-                  </div>
+                    <span className="text-[11px] font-medium">Add Images</span>
+                    <span className="text-[10px] text-slate-400">JPG, PNG, WEBP</span>
+                  </button>
                 )}
               </div>
 
@@ -280,33 +465,24 @@ export function ProductFormPage() {
                 <input
                   type="url"
                   value={imageUrlInput}
-                  onChange={(e) => setImageUrlInput(e.target.value)}
+                  onChange={(e) => {
+                    setMediaError(null)
+                    setImageUrlInput(e.target.value)
+                  }}
                   placeholder={
                     images.length >= MAX_PRODUCT_IMAGES
                       ? `Maximum of ${MAX_PRODUCT_IMAGES} images reached`
                       : 'Or paste an image URL...'
                   }
                   disabled={images.length >= MAX_PRODUCT_IMAGES}
-                  className="h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
+                  className="h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-brand-600 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
                 />
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
                   disabled={images.length >= MAX_PRODUCT_IMAGES}
-                  onClick={() => {
-                    if (!imageUrlInput.trim()) return
-                    if (images.length >= MAX_PRODUCT_IMAGES) {
-                      addToast({
-                        variant: 'warning',
-                        title: `A product can have up to ${MAX_PRODUCT_IMAGES} images`,
-                      })
-                      return
-                    }
-                    setImages((prev) =>
-                      prev.length < MAX_PRODUCT_IMAGES ? [...prev, imageUrlInput.trim()] : prev,
-                    )
-                    setImageUrlInput('')
-                  }}
+                  onClick={handleAddImageUrl}
                 >
                   Add URL
                 </Button>

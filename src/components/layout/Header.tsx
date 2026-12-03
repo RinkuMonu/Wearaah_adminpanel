@@ -9,6 +9,7 @@ import {
   Settings,
   Shield,
   Sun,
+  User,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ROUTE_LABELS } from '@/constants/navigation'
@@ -290,11 +291,8 @@ export function Header() {
             onClick={() => setProfileOpen((prev) => !prev)}
             className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white py-1 pl-1.5 pr-2.5 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 cursor-pointer"
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-600 text-xs font-semibold text-white">
-              {user?.name
-                .split(' ')
-                .map((n) => n[0])
-                .join('') ?? 'EV'}
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <User className="h-4 w-4" />
             </div>
             <div className="hidden text-left sm:block">
               <p className="text-xs font-semibold leading-none text-slate-900 dark:text-slate-100">
