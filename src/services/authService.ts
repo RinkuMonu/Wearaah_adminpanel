@@ -13,12 +13,35 @@ export interface LoginResponse {
   token: string
 }
 
+export interface ChangePasswordPayload {
+  currentPassword: string
+  newPassword: string
+}
+
 /**
  * TEMPORARY FRONTEND-ONLY DEMO AUTHENTICATION
- * Set `USE_TEMP_DEMO_AUTH = false` once the real backend `/auth/login` API is available.
- * Do NOT use this in production.
+ * Set `USE_TEMP_DEMO_AUTH = false` once the real backend `/auth/login` and
+ * `/auth/change-password` APIs are available. Do NOT use this in production.
  */
 const USE_TEMP_DEMO_AUTH = true
+const TEMP_DEMO_PASSWORD_KEY = 'wearaah_temp_demo_password'
+const DEFAULT_TEMP_DEMO_PASSWORD = 'Admin@123'
+
+function getTempDemoPassword(): string {
+  try {
+    return localStorage.getItem(TEMP_DEMO_PASSWORD_KEY) || DEFAULT_TEMP_DEMO_PASSWORD
+  } catch {
+    return DEFAULT_TEMP_DEMO_PASSWORD
+  }
+}
+
+function setTempDemoPassword(nextPassword: string): void {
+  try {
+    localStorage.setItem(TEMP_DEMO_PASSWORD_KEY, nextPassword)
+  } catch {
+    // Ignore storage quota errors in restricted environments
+  }
+}
 
 const TEMP_DEMO_ADMIN: AdminUser = {
   id: 'temp-admin-001',
@@ -58,7 +81,7 @@ export const authService = {
 
     if (USE_TEMP_DEMO_AUTH) {
       await new Promise((resolve) => setTimeout(resolve, 350))
-      if (username === 'admin' && payload.password === 'Admin@123') {
+      if (username === 'admin' && payload.password === getTempDemoPassword()) {
         return {
           user: {
             ...TEMP_DEMO_ADMIN,
@@ -82,6 +105,26 @@ export const authService = {
       return data
     } catch (error) {
       throw new Error(extractApiError(error, 'Sign in failed. Please check your credentials.'))
+    }
+  },
+
+  async changePassword(payload: ChangePasswordPayload): Promise<void> {
+    if (USE_TEMP_DEMO_AUTH) {
+      await new Promise((resolve) => setTimeout(resolve, 350))
+      if (payload.currentPassword !== getTempDemoPassword()) {
+        throw new Error('Current password is incorrect.')
+      }
+      setTempDemoPassword(payload.newPassword)
+      return
+    }
+
+    try {
+      await apiClient.post('/auth/change-password', {
+        currentPassword: payload.currentPassword,
+        newPassword: payload.newPassword,
+      })
+    } catch (error) {
+      throw new Error(extractApiError(error, 'Unable to update password. Please try again.'))
     }
   },
 

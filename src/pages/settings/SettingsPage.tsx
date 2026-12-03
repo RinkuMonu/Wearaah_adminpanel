@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Bell,
   Check,
+  Lock,
   RotateCcw,
   Save,
   Store,
@@ -20,12 +21,13 @@ import {
   Skeleton,
   SwitchField,
 } from '@/components/common'
+import { ChangePasswordPanel } from '@/pages/settings/ChangePasswordPanel'
 import { settingsService } from '@/services/operationsService'
 import { useToastStore } from '@/store/useToastStore'
 import type { StoreSettings } from '@/types'
 import { cn } from '@/utils/format'
 
-type SettingsTab = 'general' | 'notifications'
+type SettingsTab = 'general' | 'notifications' | 'password'
 
 interface TabConfig {
   id: SettingsTab
@@ -49,6 +51,13 @@ const TABS: TabConfig[] = [
     shortLabel: 'Notifications',
     description: 'Order emails & team alerts',
     icon: Bell,
+  },
+  {
+    id: 'password',
+    label: 'Change Password',
+    shortLabel: 'Password',
+    description: 'Update admin login password',
+    icon: Lock,
   },
 ]
 
@@ -289,29 +298,31 @@ export function SettingsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          {isDirty && (
+        {activeTab !== 'password' && (
+          <div className="flex items-center gap-2.5 self-start sm:self-auto">
+            {isDirty && (
+              <Button
+                variant="outline"
+                size="md"
+                leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                disabled={saveMutation.isPending}
+                onClick={handleDiscard}
+              >
+                Discard
+              </Button>
+            )}
             <Button
-              variant="outline"
+              variant="primary"
               size="md"
-              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-              disabled={saveMutation.isPending}
-              onClick={handleDiscard}
+              leftIcon={justSaved && !isDirty ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
+              isLoading={saveMutation.isPending}
+              disabled={!isDirty && !saveMutation.isPending}
+              onClick={handleSave}
             >
-              Discard
+              {saveMutation.isPending ? 'Saving...' : justSaved && !isDirty ? 'Saved' : 'Save Settings'}
             </Button>
-          )}
-          <Button
-            variant="primary"
-            size="md"
-            leftIcon={justSaved && !isDirty ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-            isLoading={saveMutation.isPending}
-            disabled={!isDirty && !saveMutation.isPending}
-            onClick={handleSave}
-          >
-            {saveMutation.isPending ? 'Saving...' : justSaved && !isDirty ? 'Saved' : 'Save Settings'}
-          </Button>
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Save Error Banner */}
@@ -332,7 +343,7 @@ export function SettingsPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Mobile & Tablet Tab Bar */}
         <div className="lg:hidden">
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200/80 bg-white p-1.5 shadow-2xs dark:border-slate-800/90 dark:bg-slate-900">
+          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200/80 bg-white p-1.5 shadow-2xs dark:border-slate-800/90 dark:bg-slate-900">
             {TABS.map((tab) => {
               const Icon = tab.icon
               const isActive = activeTab === tab.id
@@ -432,9 +443,12 @@ export function SettingsPage() {
               <div>
                 <CardTitle>{activeTabConfig.label}</CardTitle>
                 <CardDescription>
-                  {activeTab === 'general'
-                    ? 'Public brand details, support contact, and regional localization.'
-                    : 'Control automated customer emails and internal operations alerts.'}
+                  {activeTab === 'general' &&
+                    'Public brand details, support contact, and regional localization.'}
+                  {activeTab === 'notifications' &&
+                    'Control automated customer emails and internal operations alerts.'}
+                  {activeTab === 'password' &&
+                    'Change your administrator account password.'}
                 </CardDescription>
               </div>
             </div>
@@ -598,6 +612,7 @@ export function SettingsPage() {
                 </SectionGroup>
               </>
             )}
+            {activeTab === 'password' && <ChangePasswordPanel />}
           </CardContent>
         </Card>
       </div>
