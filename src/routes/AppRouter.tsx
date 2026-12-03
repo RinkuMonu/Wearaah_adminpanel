@@ -18,6 +18,7 @@ import { ProductDetailPage } from '@/pages/products/ProductDetailPage'
 import { ProductFormPage } from '@/pages/products/ProductFormPage'
 import { ProductsListPage } from '@/pages/products/ProductsListPage'
 import { ReportsPage } from '@/pages/reports/ReportsPage'
+import { ReviewsPage } from '@/pages/reviews/ReviewsPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 import { StaffPage } from '@/pages/staff/StaffPage'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -66,6 +67,9 @@ export function AppRouter() {
         {/* Customers */}
         <Route path="customers" element={<CustomersListPage />} />
         <Route path="customers/:id" element={<CustomerDetailPage />} />
+
+        {/* Reviews & Ratings */}
+        <Route path="reviews" element={<ReviewsPage />} />
 
         {/* Operations */}
         <Route path="inventory" element={<InventoryPage />} />

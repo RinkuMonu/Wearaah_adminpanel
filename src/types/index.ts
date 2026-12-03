@@ -321,6 +321,27 @@ export interface AuditLog {
   createdAt: string
 }
 
+/* ---------------- Reviews & Ratings ---------------- */
+export type ReviewStatus = 'approved' | 'pending' | 'rejected' | 'reported'
+
+export interface ProductReview {
+  id: string
+  customerName: string
+  customerEmail: string
+  customerAvatar?: string
+  productId: string
+  productName: string
+  productImage: string
+  rating: 1 | 2 | 3 | 4 | 5
+  title: string
+  comment: string
+  photos?: string[]
+  status: ReviewStatus
+  reportReason?: string
+  verifiedPurchase: boolean
+  createdAt: string
+}
+
 /* ---------------- Dashboard ---------------- */
 export type DateRangePreset = '7d' | '30d' | '90d' | '12m'
 

@@ -23,6 +23,7 @@ const QUICK_ROUTES = [
   { label: 'Add New Product', path: '/products/new' },
   { label: 'Orders Management', path: '/orders' },
   { label: 'Customers Directory', path: '/customers' },
+  { label: 'Reviews & Ratings', path: '/reviews' },
   { label: 'Inventory & Stock', path: '/inventory' },
   { label: 'Coupons & Discounts', path: '/coupons' },
   { label: 'Payments & Transactions', path: '/payments' },

@@ -8,6 +8,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingCart,
+  Star,
   TicketPercent,
   Users,
   Warehouse,
@@ -29,6 +30,7 @@ const ICON_MAP: Record<NavItem['iconName'], typeof LayoutDashboard> = {
   BarChart3,
   ShieldCheck,
   Settings,
+  Star,
 }
 
 function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
