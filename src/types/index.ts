@@ -355,6 +355,40 @@ export interface ProductReview {
   createdAt: string
 }
 
+/* ---------------- Storefront Banners ---------------- */
+export type BannerStatus = 'active' | 'scheduled' | 'draft' | 'expired'
+
+export type BannerPlacement =
+  | 'homepage_hero'
+  | 'homepage_promo'
+  | 'homepage_middle'
+  | 'homepage_bottom'
+  | 'category_page'
+  | 'sale_promo'
+
+export type BannerType = 'hero' | 'promotional' | 'collection' | 'sale'
+
+export interface StorefrontBanner {
+  id: string
+  title: string
+  description?: string
+  bannerType: BannerType
+  desktopImage: string
+  mobileImage: string
+  heading?: string
+  subheading?: string
+  ctaText?: string
+  ctaLink?: string
+  hideOverlayContent: boolean
+  placement: BannerPlacement
+  displayOrder: number
+  startDate?: string
+  endDate?: string
+  enabled: boolean
+  status: BannerStatus
+  updatedAt: string
+}
+
 /* ---------------- Dashboard ---------------- */
 export type DateRangePreset = '7d' | '30d' | '90d' | '12m'
 

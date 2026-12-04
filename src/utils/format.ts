@@ -60,22 +60,22 @@ export function formatDateTime(isoDate: string): string {
   }).format(date)
 }
 
-export function exportToCsv<T extends Record<string, string | number | boolean | undefined>>(
+export function exportToCsv<T extends Record<string, string | number | boolean | null | undefined>>(
   filename: string,
   rows: T[],
 ): void {
   if (rows.length === 0) return
   const headers = Object.keys(rows[0])
-  const escape = (val: string | number | boolean | undefined): string => {
-    const str = val === undefined ? '' : String(val)
+  const escape = (val: string | number | boolean | null | undefined): string => {
+    const str = val === undefined || val === null ? '' : String(val)
     return `"${str.replace(/"/g, '""')}"`
   }
   const csvContent = [
-    headers.join(','),
+    headers.map(escape).join(','),
     ...rows.map((row) => headers.map((h) => escape(row[h])).join(',')),
-  ].join('\n')
+  ].join('\r\n')
 
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
