@@ -1,29 +1,63 @@
-import { MOCK_REVIEWS } from '@/services/mockData'
+import { apiClient } from '@/services/apiClient'
+import { resolveMediaUrl } from '@/services/productService'
 import type { ProductReview, ReviewStatus } from '@/types'
 
-let reviewsStore: ProductReview[] = structuredClone(MOCK_REVIEWS)
+interface BackendReview {
+  _id: string
+  userId?: { _id?: string; name?: string; email?: string } | string
+  productId?: { _id?: string; name?: string; productImage?: string[] } | string
+  rating?: number
+  title?: string
+  comment?: string
+  rvImages?: string[]
+  isActive?: boolean
+  moderationStatus?: ReviewStatus
+  createdAt?: string
+}
 
-const delay = (ms = 140) => new Promise((resolve) => setTimeout(resolve, ms))
+function mapReview(r: BackendReview): ProductReview {
+  const userObj = typeof r.userId === 'object' && r.userId !== null ? r.userId : undefined
+  const prodObj = typeof r.productId === 'object' && r.productId !== null ? r.productId : undefined
+
+  const status: ReviewStatus =
+    r.moderationStatus ?? (r.isActive === false ? 'rejected' : 'approved')
+
+  const rawRating = Math.min(5, Math.max(1, Math.round(r.rating ?? 5))) as 1 | 2 | 3 | 4 | 5
+
+  return {
+    id: r._id,
+    customerName: userObj?.name || 'Customer',
+    customerEmail: userObj?.email || '',
+    productId: prodObj?._id || (typeof r.productId === 'string' ? r.productId : ''),
+    productName: prodObj?.name || 'Product',
+    productImage: resolveMediaUrl(prodObj?.productImage?.[0]) || '',
+    rating: rawRating,
+    title: r.title || 'Customer Review',
+    comment: r.comment || '',
+    photos: (r.rvImages ?? []).map((img) => resolveMediaUrl(img)).filter(Boolean),
+    status,
+    verifiedPurchase: true,
+    createdAt: r.createdAt || new Date().toISOString(),
+  }
+}
 
 export const reviewService = {
   async list(): Promise<ProductReview[]> {
-    await delay()
-    return structuredClone(reviewsStore)
+    const { data } = await apiClient.get<{ success: boolean; reviews?: BackendReview[] }>(
+      '/review/admin/all',
+    )
+    return (data.reviews ?? []).map(mapReview)
   },
 
   async updateStatus(id: string, status: ReviewStatus): Promise<ProductReview> {
-    await delay(120)
-    const target = reviewsStore.find((r) => r.id === id)
-    if (!target) {
-      throw new Error('Review not found')
-    }
-    const updated: ProductReview = { ...target, status }
-    reviewsStore = reviewsStore.map((r) => (r.id === id ? updated : r))
-    return structuredClone(updated)
+    const { data } = await apiClient.put<{ success: boolean; review: BackendReview }>(
+      `/review/admin/${id}/status`,
+      { status },
+    )
+    return mapReview(data.review)
   },
 
   async remove(id: string): Promise<void> {
-    await delay(120)
-    reviewsStore = reviewsStore.filter((r) => r.id !== id)
+    await apiClient.delete(`/review/admin/${id}`)
   },
 }
