@@ -15,8 +15,8 @@ function readStoredSession(storage: Storage): { user: AdminUser; token: string }
   try {
     const token = storage.getItem(TOKEN_KEY)
     const rawUser = storage.getItem(USER_KEY)
-    if (!token || !rawUser || token === 'demo-jwt-token') {
-      if (token === 'demo-jwt-token') {
+    if (!token || !rawUser || token === 'demo-jwt-token' || token === 'temp-demo-session-token') {
+      if (token === 'demo-jwt-token' || token === 'temp-demo-session-token') {
         storage.removeItem(TOKEN_KEY)
         storage.removeItem(USER_KEY)
       }

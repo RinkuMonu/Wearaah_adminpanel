@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ImagePlus, Plus, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
 import {
@@ -23,7 +23,11 @@ import { CURRENCY_SYMBOL } from '@/utils/format'
 const productSchema = z.object({
   name: z.string().min(3, 'Product name must be at least 3 characters'),
   sku: z.string().min(3, 'SKU is required'),
+  brandId: z.string().optional(),
   categoryId: z.string().min(1, 'Select a category'),
+  subCategoryId: z.string().optional(),
+  hsnCode: z.string().optional(),
+  gender: z.string().optional(),
   description: z.string().min(10, 'Description must be at least 10 characters'),
   price: z.coerce.number().positive('Price must be greater than 0'),
   compareAtPrice: z.coerce.number().nonnegative().optional(),
@@ -75,10 +79,16 @@ export function ProductFormPage() {
   const [mediaError, setMediaError] = useState<string | null>(null)
   const [variants, setVariants] = useState<ProductVariant[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const fileMapRef = useRef<Map<string, File>>(new Map())
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
     queryFn: () => productService.listCategories(),
+  })
+
+  const { data: brands = [] } = useQuery({
+    queryKey: ['brands'],
+    queryFn: () => productService.listBrands(),
   })
 
   const { data: existingProduct } = useQuery({
@@ -89,6 +99,7 @@ export function ProductFormPage() {
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
@@ -97,7 +108,11 @@ export function ProductFormPage() {
     defaultValues: {
       name: '',
       sku: '',
-      categoryId: 'cat-1',
+      brandId: '',
+      categoryId: '',
+      subCategoryId: '',
+      hsnCode: '',
+      gender: 'Men',
       description: '',
       price: 99,
       compareAtPrice: 0,
@@ -107,6 +122,14 @@ export function ProductFormPage() {
       status: 'active',
       tagsText: '',
     },
+  })
+
+  const selectedCategoryId = useWatch({ control, name: 'categoryId', defaultValue: '' })
+
+  const { data: subCategories = [] } = useQuery({
+    queryKey: ['subcategories', selectedCategoryId],
+    queryFn: () => productService.listSubCategories(selectedCategoryId),
+    enabled: Boolean(selectedCategoryId),
   })
 
   useEffect(() => {
@@ -132,30 +155,53 @@ export function ProductFormPage() {
   const saveMutation = useMutation({
     mutationFn: async (values: ProductFormValues) => {
       const cat = categories.find((c) => c.id === values.categoryId)
-      const payload = {
+      const tags = (values.tagsText ?? '')
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean)
+
+      if (isEdit && id) {
+        return productService.update(id, {
+          name: values.name,
+          slug: values.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+          sku: values.sku,
+          categoryId: values.categoryId,
+          categoryName: cat?.name ?? 'Essentials',
+          description: values.description,
+          price: values.price,
+          compareAtPrice: values.compareAtPrice || undefined,
+          costPerItem: values.costPerItem,
+          stock: values.stock,
+          lowStockThreshold: values.lowStockThreshold,
+          status: values.status as ProductStatus,
+          images,
+          variants,
+          tags,
+        })
+      }
+
+      const files = images
+        .map((url) => fileMapRef.current.get(url))
+        .filter((f): f is File => Boolean(f))
+
+      return productService.create({
         name: values.name,
-        slug: values.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-        sku: values.sku,
-        categoryId: values.categoryId,
-        categoryName: cat?.name ?? 'Essentials',
         description: values.description,
-        price: values.price,
-        compareAtPrice: values.compareAtPrice || undefined,
-        costPerItem: values.costPerItem,
+        brandId: values.brandId || brands[0]?.id || '',
+        categoryId: values.categoryId,
+        subCategoryId: values.subCategoryId || subCategories[0]?.id || '',
+        hsnCode: values.hsnCode || '6203',
+        gender: values.gender || 'Men',
+        status: values.status === 'draft' ? 'draft' : 'pending',
+        keywords: tags.join(', '),
+        sellingPrice: values.price,
+        mrp: values.compareAtPrice || undefined,
+        costPrice: values.costPerItem,
         stock: values.stock,
         lowStockThreshold: values.lowStockThreshold,
-        status: values.status as ProductStatus,
-        images,
-        variants,
-        tags: (values.tagsText ?? '')
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean),
-      }
-      if (isEdit && id) {
-        return productService.update(id, payload)
-      }
-      return productService.create(payload)
+        sku: values.sku,
+        files,
+      })
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['products'] })
@@ -164,6 +210,13 @@ export function ProductFormPage() {
         title: isEdit ? 'Product updated' : 'Product created',
       })
       navigate('/products')
+    },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: 'Failed to save product',
+        description: err instanceof Error ? err.message : 'Please check your inputs and try again.',
+      })
     },
   })
 
@@ -211,6 +264,10 @@ export function ProductFormPage() {
 
     try {
       const dataUrls = await Promise.all(filesToProcess.map(readFileAsDataUrl))
+      dataUrls.forEach((url, idx) => {
+        const file = filesToProcess[idx]
+        if (file) fileMapRef.current.set(url, file)
+      })
       let duplicateCount = 0
       let addedCount = 0
 
@@ -600,10 +657,49 @@ export function ProductFormPage() {
               />
               <SelectField
                 label="Category"
-                options={categories.map((c) => ({ label: c.name, value: c.id }))}
+                options={[
+                  { label: 'Select category', value: '' },
+                  ...categories.map((c) => ({ label: c.name, value: c.id })),
+                ]}
                 error={errors.categoryId?.message}
                 {...register('categoryId')}
               />
+              {subCategories.length > 0 && (
+                <SelectField
+                  label="Sub-Category"
+                  options={[
+                    { label: 'Select sub-category', value: '' },
+                    ...subCategories.map((sc) => ({ label: sc.name, value: sc.id })),
+                  ]}
+                  {...register('subCategoryId')}
+                />
+              )}
+              {brands.length > 0 && (
+                <SelectField
+                  label="Brand"
+                  options={[
+                    { label: 'Select brand', value: '' },
+                    ...brands.map((b) => ({ label: b.name, value: b.id })),
+                  ]}
+                  {...register('brandId')}
+                />
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                <InputField
+                  label="HSN Code"
+                  placeholder="6203"
+                  {...register('hsnCode')}
+                />
+                <SelectField
+                  label="Gender"
+                  options={[
+                    { label: 'Men', value: 'Men' },
+                    { label: 'Women', value: 'Women' },
+                    { label: 'Unisex', value: 'Unisex' },
+                  ]}
+                  {...register('gender')}
+                />
+              </div>
               <InputField
                 label="Tags"
                 placeholder="winter, merino, bestseller"
