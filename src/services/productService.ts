@@ -32,6 +32,28 @@ export interface BrandOption {
   name: string
 }
 
+export type LegacyProductCreatePayload = Omit<
+  Product,
+  'id' | 'createdAt' | 'updatedAt' | 'salesCount' | 'rating'
+>
+
+function dataUrlToFile(dataUrl: string, filename: string): File | null {
+  try {
+    const [header, base64] = dataUrl.split(',')
+    if (!header || !base64) return null
+    const mimeMatch = header.match(/data:(.*?);/)
+    const mime = mimeMatch?.[1] || 'image/jpeg'
+    const binary = atob(base64)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i)
+    }
+    return new File([bytes], filename, { type: mime })
+  } catch {
+    return null
+  }
+}
+
 export interface SubCategoryOption {
   id: string
   name: string
@@ -43,8 +65,8 @@ export interface CreateProductPayload {
   description: string
   brandId: string
   categoryId: string
-  subCategoryId: string
-  hsnCode: string
+  subCategoryId?: string
+  hsnCode?: string
   gender: string
   status: 'pending' | 'draft'
   keywords?: string
@@ -222,33 +244,71 @@ export const productService = {
     }
   },
 
-  async create(payload: CreateProductPayload): Promise<Product> {
+  async create(payload: CreateProductPayload | LegacyProductCreatePayload): Promise<Product> {
     try {
       const formData = new FormData()
+      const isLegacy = !('sellingPrice' in payload)
+
       formData.append('name', payload.name.trim())
       formData.append('description', payload.description.trim())
-      formData.append('brandId', payload.brandId)
-      formData.append('subCategoryId', payload.subCategoryId)
-      formData.append('hsnCode', payload.hsnCode.trim())
-      formData.append('gender', payload.gender)
-      formData.append('status', payload.status)
-      if (payload.keywords?.trim()) {
-        formData.append('keywords', payload.keywords.trim())
-      }
-      formData.append('sellingPrice', String(payload.sellingPrice))
-      if (payload.mrp && payload.mrp > 0) {
-        formData.append('mrp', String(payload.mrp))
-      }
-      if (payload.costPrice !== undefined && payload.costPrice >= 0) {
-        formData.append('costPrice', String(payload.costPrice))
-      }
-      formData.append('stock', String(payload.stock))
-      formData.append('lowStockThreshold', String(payload.lowStockThreshold))
-      if (payload.sku?.trim()) {
-        formData.append('sku', payload.sku.trim())
-      }
-      for (const file of payload.files) {
-        formData.append('productImage', file)
+      formData.append('categoryId', payload.categoryId)
+
+      if (isLegacy) {
+        const brands = await productService.listBrands().catch(() => [])
+        if (brands[0]?.id) {
+          formData.append('brandId', brands[0].id)
+        }
+        formData.append('gender', 'Unisex')
+        formData.append('status', payload.status === 'draft' ? 'draft' : 'pending')
+        formData.append('sellingPrice', String(payload.price))
+        if (payload.compareAtPrice && payload.compareAtPrice > 0) {
+          formData.append('mrp', String(payload.compareAtPrice))
+        }
+        if (payload.costPerItem >= 0) {
+          formData.append('costPrice', String(payload.costPerItem))
+        }
+        formData.append('stock', String(payload.stock))
+        formData.append('lowStockThreshold', String(payload.lowStockThreshold))
+        if (payload.sku?.trim()) {
+          formData.append('sku', payload.sku.trim())
+        }
+        if (payload.tags.length > 0) {
+          formData.append('keywords', payload.tags.join(','))
+        }
+        payload.images.forEach((img, idx) => {
+          if (img.startsWith('data:')) {
+            const file = dataUrlToFile(img, `product-${idx + 1}.jpg`)
+            if (file) formData.append('productImage', file)
+          }
+        })
+      } else {
+        formData.append('brandId', payload.brandId)
+        if (payload.subCategoryId) {
+          formData.append('subCategoryId', payload.subCategoryId)
+        }
+        if (payload.hsnCode?.trim()) {
+          formData.append('hsnCode', payload.hsnCode.trim())
+        }
+        formData.append('gender', payload.gender)
+        formData.append('status', payload.status)
+        if (payload.keywords?.trim()) {
+          formData.append('keywords', payload.keywords.trim())
+        }
+        formData.append('sellingPrice', String(payload.sellingPrice))
+        if (payload.mrp && payload.mrp > 0) {
+          formData.append('mrp', String(payload.mrp))
+        }
+        if (payload.costPrice !== undefined && payload.costPrice >= 0) {
+          formData.append('costPrice', String(payload.costPrice))
+        }
+        formData.append('stock', String(payload.stock))
+        formData.append('lowStockThreshold', String(payload.lowStockThreshold))
+        if (payload.sku?.trim()) {
+          formData.append('sku', payload.sku.trim())
+        }
+        for (const file of payload.files) {
+          formData.append('productImage', file)
+        }
       }
 
       const { data } = await apiClient.post<{
