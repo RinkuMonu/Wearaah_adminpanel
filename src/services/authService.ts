@@ -19,38 +19,41 @@ export interface ChangePasswordPayload {
 }
 
 /**
- * TEMPORARY FRONTEND-ONLY DEMO AUTHENTICATION
- * Set `USE_TEMP_DEMO_AUTH = false` once the real backend `/auth/login` and
- * `/auth/change-password` APIs are available. Do NOT use this in production.
+ * Real backend authentication using `/admin/auth/*` endpoints.
  */
-const USE_TEMP_DEMO_AUTH = true
-const TEMP_DEMO_PASSWORD_KEY = 'wearaah_temp_demo_password'
-const DEFAULT_TEMP_DEMO_PASSWORD = 'Admin@123'
-
-function getTempDemoPassword(): string {
-  try {
-    return localStorage.getItem(TEMP_DEMO_PASSWORD_KEY) || DEFAULT_TEMP_DEMO_PASSWORD
-  } catch {
-    return DEFAULT_TEMP_DEMO_PASSWORD
+interface BackendAdminLoginResponse {
+  success: boolean
+  message: string
+  token: string
+  admin: {
+    id: string
+    name?: string
+    email: string
+    role: string
   }
 }
 
-function setTempDemoPassword(nextPassword: string): void {
-  try {
-    localStorage.setItem(TEMP_DEMO_PASSWORD_KEY, nextPassword)
-  } catch {
-    // Ignore storage quota errors in restricted environments
+interface BackendAdminProfileResponse {
+  success: boolean
+  message: string
+  admin: {
+    id: string
+    name?: string
+    email: string
+    role: string
   }
 }
 
-const TEMP_DEMO_ADMIN: AdminUser = {
-  id: 'temp-admin-001',
-  username: 'admin',
-  name: 'Wearaah Admin',
-  email: 'admin@wearaah.com',
-  role: 'Super Admin',
-  department: 'Administration',
-  lastLoginAt: new Date().toISOString(),
+function mapBackendAdminToUser(admin: BackendAdminLoginResponse['admin']): AdminUser {
+  return {
+    id: admin.id,
+    username: admin.email,
+    name: admin.name || 'Super Admin',
+    email: admin.email,
+    role: admin.role === 'superadmin' ? 'Super Admin' : 'Store Manager',
+    department: 'Administration',
+    lastLoginAt: new Date().toISOString(),
+  }
 }
 
 function extractApiError(error: unknown, fallback: string): string {
@@ -77,47 +80,38 @@ function extractApiError(error: unknown, fallback: string): string {
 
 export const authService = {
   async login(payload: LoginPayload): Promise<LoginResponse> {
-    const username = payload.username.trim()
-
-    if (USE_TEMP_DEMO_AUTH) {
-      await new Promise((resolve) => setTimeout(resolve, 350))
-      if (username === 'admin' && payload.password === getTempDemoPassword()) {
-        return {
-          user: {
-            ...TEMP_DEMO_ADMIN,
-            lastLoginAt: new Date().toISOString(),
-          },
-          token: 'temp-demo-session-token',
-        }
-      }
-      throw new Error('Invalid username or password.')
-    }
+    const email = payload.username.trim()
 
     try {
-      const { data } = await apiClient.post<LoginResponse>('/auth/login', {
-        username,
+      const { data } = await apiClient.post<BackendAdminLoginResponse>('/admin/auth/login', {
+        email,
         password: payload.password,
-        rememberMe: Boolean(payload.rememberMe),
       })
-      if (!data?.token || !data?.user) {
+      if (!data?.token || !data?.admin) {
         throw new Error('Invalid authentication response from server.')
       }
-      return data
+      return {
+        user: mapBackendAdminToUser(data.admin),
+        token: data.token,
+      }
     } catch (error) {
       throw new Error(extractApiError(error, 'Sign in failed. Please check your credentials.'))
     }
   },
 
-  async changePassword(payload: ChangePasswordPayload): Promise<void> {
-    if (USE_TEMP_DEMO_AUTH) {
-      await new Promise((resolve) => setTimeout(resolve, 350))
-      if (payload.currentPassword !== getTempDemoPassword()) {
-        throw new Error('Current password is incorrect.')
+  async getProfile(): Promise<AdminUser> {
+    try {
+      const { data } = await apiClient.get<BackendAdminProfileResponse>('/admin/auth/profile')
+      if (!data?.admin) {
+        throw new Error('Invalid profile response from server.')
       }
-      setTempDemoPassword(payload.newPassword)
-      return
+      return mapBackendAdminToUser(data.admin)
+    } catch (error) {
+      throw new Error(extractApiError(error, 'Unable to fetch admin profile.'))
     }
+  },
 
+  async changePassword(payload: ChangePasswordPayload): Promise<void> {
     try {
       await apiClient.post('/auth/change-password', {
         currentPassword: payload.currentPassword,

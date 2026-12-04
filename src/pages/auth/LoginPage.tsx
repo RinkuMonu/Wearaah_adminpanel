@@ -11,7 +11,7 @@ import { useToastStore } from '@/store/useToastStore'
 import { cn } from '@/utils/format'
 
 const loginSchema = z.object({
-  username: z.string().trim().min(1, 'Username is required'),
+  username: z.string().trim().min(1, 'Email is required'),
   password: z.string().min(1, 'Password is required'),
   rememberMe: z.boolean().optional(),
 })
@@ -67,7 +67,7 @@ export function LoginPage() {
           Admin Sign In
         </h1>
         <p className="mt-1.5 text-xs text-slate-500">
-          Sign in with your administrator username and password.
+          Sign in with your administrator email and password.
         </p>
       </div>
 
@@ -87,15 +87,15 @@ export function LoginPage() {
             htmlFor="login-username"
             className="block text-xs font-medium text-slate-700"
           >
-            Username
+            Email
           </label>
           <div className="relative">
             <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               id="login-username"
-              type="text"
-              autoComplete="username"
-              placeholder="Enter your username"
+              type="email"
+              autoComplete="email"
+              placeholder="admin@wearaah.com"
               disabled={isSubmitting}
               {...register('username', { onChange: () => setAuthError(null) })}
               className={cn(

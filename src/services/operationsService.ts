@@ -1,9 +1,9 @@
+import { apiClient } from '@/services/apiClient'
+import { mapBackendOrder, type BackendOrder } from '@/services/orderService'
 import {
   MOCK_AUDIT_LOGS,
   MOCK_COUPONS,
-  MOCK_CUSTOMERS,
   MOCK_INVENTORY_LOGS,
-  MOCK_ORDERS,
   MOCK_REVENUE_SERIES,
   MOCK_ROLES,
   MOCK_SETTINGS,
@@ -61,33 +61,45 @@ const delay = (ms = 160) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export const dashboardService = {
   async getOverview(range: DateRangePreset) {
-    await delay(150)
-    const series: RevenuePoint[] = MOCK_REVENUE_SERIES[range]
-    const multiplier = range === '7d' ? 1 : range === '30d' ? 4.2 : range === '90d' ? 12.1 : 48.5
-    const productsResult = await productService.list({ pageSize: 100 })
+    const [{ data }, productsResult] = await Promise.all([
+      apiClient.get<{
+        success: boolean
+        dashboard: {
+          users: { total: number; customers: number; sellers: number; deliveryPartners: number; active: number; inactive: number }
+          products: { total: number; approved: number; pending: number; rejected: number; active: number }
+          orders: { total: number; pending: number; placed: number; delivered: number; cancelled: number; returned: number }
+          payments: { paid: number; pending: number; refunded: number; totalRevenue: number }
+          recentOrders: BackendOrder[]
+        }
+      }>('/admin/dashboard'),
+      productService.list({ pageSize: 100 }),
+    ])
+
+    const d = data.dashboard
     const allProducts = productsResult.items
+    const series: RevenuePoint[] = MOCK_REVENUE_SERIES[range]
 
     const orderStatusBreakdown: Array<{ status: OrderStatus; label: string; count: number }> = [
-      { status: 'pending', label: 'Pending', count: MOCK_ORDERS.filter((o) => o.status === 'pending').length },
-      { status: 'processing', label: 'Processing', count: MOCK_ORDERS.filter((o) => o.status === 'processing').length },
-      { status: 'shipped', label: 'Shipped', count: MOCK_ORDERS.filter((o) => o.status === 'shipped').length },
-      { status: 'delivered', label: 'Delivered', count: MOCK_ORDERS.filter((o) => o.status === 'delivered').length },
-      { status: 'return_requested', label: 'Returns', count: MOCK_ORDERS.filter((o) => o.status === 'return_requested').length },
+      { status: 'pending', label: 'Pending', count: d.orders.pending },
+      { status: 'processing', label: 'Placed', count: d.orders.placed },
+      { status: 'delivered', label: 'Delivered', count: d.orders.delivered },
+      { status: 'cancelled', label: 'Cancelled', count: d.orders.cancelled },
+      { status: 'return_requested', label: 'Returned', count: d.orders.returned },
     ]
 
     return {
       kpis: {
-        totalRevenue: Math.round(35840 * multiplier),
-        revenueDelta: 14.8,
-        totalOrders: Math.round(186 * multiplier),
-        ordersDelta: 9.4,
-        totalCustomers: MOCK_CUSTOMERS.length + Math.round(42 * multiplier),
-        customersDelta: 12.1,
-        totalProducts: allProducts.length,
-        productsDelta: 4.2,
+        totalRevenue: d.payments.totalRevenue,
+        revenueDelta: 0,
+        totalOrders: d.orders.total,
+        ordersDelta: 0,
+        totalCustomers: d.users.total,
+        customersDelta: 0,
+        totalProducts: d.products.total,
+        productsDelta: 0,
       },
       series,
-      recentOrders: MOCK_ORDERS.slice(0, 5),
+      recentOrders: (d.recentOrders ?? []).map(mapBackendOrder),
       topProducts: [...allProducts].sort((a, b) => b.salesCount - a.salesCount).slice(0, 4),
       lowStockProducts: allProducts.filter((p) => p.stock <= p.lowStockThreshold),
       orderStatusBreakdown,
