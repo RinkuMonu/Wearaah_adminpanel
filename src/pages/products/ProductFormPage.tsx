@@ -72,9 +72,7 @@ export function ProductFormPage() {
   const queryClient = useQueryClient()
   const addToast = useToastStore((s) => s.addToast)
 
-  const [images, setImages] = useState<string[]>([
-    'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=400&h=400&fit=crop',
-  ])
+  const [images, setImages] = useState<string[]>([])
   const [imageUrlInput, setImageUrlInput] = useState('')
   const [mediaError, setMediaError] = useState<string | null>(null)
   const [variants, setVariants] = useState<ProductVariant[]>([])
@@ -427,7 +425,7 @@ export function ProductFormPage() {
                   Upload JPG, JPEG, PNG, or WEBP images. The first image is used as the primary cover.
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <span className="text-xs font-semibold text-slate-600 tabular-nums dark:text-slate-300">
                   {images.length}/{MAX_PRODUCT_IMAGES} Images Uploaded
                 </span>
