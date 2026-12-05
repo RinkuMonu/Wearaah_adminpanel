@@ -45,7 +45,7 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
           onClick={onNavigate}
           className="flex items-center gap-2.5 overflow-hidden"
         >
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white shadow-xs">
+          <div className="brand-gradient flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-blue-300/25 text-sm font-bold text-white shadow-sm shadow-blue-950/25">
             W
           </div>
           {!collapsed && (

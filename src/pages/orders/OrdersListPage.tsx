@@ -141,7 +141,7 @@ export function OrdersListPage() {
             className={cn(
               'rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer',
               status === tab.value
-                ? 'bg-brand-600 text-white shadow-2xs'
+                ? 'brand-gradient border border-blue-300/25 text-white shadow-sm shadow-blue-950/20'
                 : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800',
             )}
           >

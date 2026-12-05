@@ -50,7 +50,7 @@ export function Pagination({
             className={cn(
               'inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 font-medium tabular-nums transition cursor-pointer',
               p === page
-                ? 'bg-brand-600 text-white shadow-2xs'
+                ? 'brand-gradient border border-blue-300/25 text-white shadow-sm shadow-blue-950/20'
                 : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
             )}
           >

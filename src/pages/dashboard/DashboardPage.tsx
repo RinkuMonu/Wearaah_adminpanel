@@ -80,7 +80,7 @@ export function DashboardPage() {
             size="md"
             leftIcon={<Plus className="h-4 w-4" />}
             onClick={() => navigate('/products/new')}
-            className="h-10 rounded-xl bg-orange-600 px-4 shadow-sm shadow-orange-600/20 hover:bg-orange-700"
+            className="h-10 rounded-xl px-4"
           >
             Add product
           </Button>

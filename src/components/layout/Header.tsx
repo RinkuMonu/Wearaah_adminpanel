@@ -290,7 +290,7 @@ export function Header() {
             onClick={() => setProfileOpen((prev) => !prev)}
             className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white py-1 pl-1.5 pr-2.5 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 cursor-pointer"
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-600 text-xs font-semibold text-white">
+            <div className="brand-gradient flex h-7 w-7 items-center justify-center rounded-lg border border-blue-300/25 text-xs font-semibold text-white shadow-sm shadow-blue-950/25">
               {user?.name
                 .split(' ')
                 .map((n) => n[0])
