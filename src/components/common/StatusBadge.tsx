@@ -22,6 +22,7 @@ const DOT_MAP: Record<BadgeTone, string> = {
 
 const STATUS_TONE_LOOKUP: Record<string, { tone: BadgeTone; label?: string }> = {
   active: { tone: 'success', label: 'Active' },
+  approved: { tone: 'success', label: 'Approved' },
   vip: { tone: 'brand', label: 'VIP' },
   delivered: { tone: 'success', label: 'Delivered' },
   paid: { tone: 'success', label: 'Paid' },
@@ -32,6 +33,8 @@ const STATUS_TONE_LOOKUP: Record<string, { tone: BadgeTone; label?: string }> = 
   scheduled: { tone: 'info', label: 'Scheduled' },
   invited: { tone: 'info', label: 'Invited' },
   pending: { tone: 'warning', label: 'Pending' },
+  reported: { tone: 'warning', label: 'Reported' },
+  rejected: { tone: 'danger', label: 'Rejected' },
   draft: { tone: 'neutral', label: 'Draft' },
   hidden: { tone: 'neutral', label: 'Hidden' },
   archived: { tone: 'neutral', label: 'Archived' },

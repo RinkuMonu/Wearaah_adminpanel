@@ -9,13 +9,14 @@ import {
   Settings,
   Shield,
   Sun,
+  User,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ROUTE_LABELS } from '@/constants/navigation'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useLayoutStore } from '@/store/useLayoutStore'
 import { useThemeStore } from '@/store/useThemeStore'
-import { cn } from '@/utils/format'
+import { cn, formatCurrency } from '@/utils/format'
 
 const QUICK_ROUTES = [
   { label: 'Dashboard Overview', path: '/' },
@@ -23,13 +24,14 @@ const QUICK_ROUTES = [
   { label: 'Add New Product', path: '/products/new' },
   { label: 'Orders Management', path: '/orders' },
   { label: 'Customers Directory', path: '/customers' },
+  { label: 'Reviews & Ratings', path: '/reviews' },
   { label: 'Inventory & Stock', path: '/inventory' },
   { label: 'Coupons & Discounts', path: '/coupons' },
   { label: 'Payments & Transactions', path: '/payments' },
+  { label: 'Banner Management', path: '/banners' },
   { label: 'Reports & Analytics', path: '/reports' },
   { label: 'Staff & Roles', path: '/staff' },
   { label: 'Store Settings', path: '/settings' },
-  { label: 'Audit Logs', path: '/audit-logs' },
 ]
 
 interface NotificationItem {
@@ -45,7 +47,7 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'n-1',
     title: 'New order #WR-5012 placed',
-    detail: 'Marcus Chen • $509.64 via Credit Card',
+    detail: `Marcus Chen • ${formatCurrency(509.64)} via Credit Card`,
     time: '4m ago',
     unread: true,
     path: '/orders/ord-5012',
@@ -290,11 +292,8 @@ export function Header() {
             onClick={() => setProfileOpen((prev) => !prev)}
             className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white py-1 pl-1.5 pr-2.5 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 cursor-pointer"
           >
-            <div className="brand-gradient flex h-7 w-7 items-center justify-center rounded-lg border border-blue-300/25 text-xs font-semibold text-white shadow-sm shadow-blue-950/25">
-              {user?.name
-                .split(' ')
-                .map((n) => n[0])
-                .join('') ?? 'EV'}
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <User className="h-4 w-4" />
             </div>
             <div className="hidden text-left sm:block">
               <p className="text-xs font-semibold leading-none text-slate-900 dark:text-slate-100">

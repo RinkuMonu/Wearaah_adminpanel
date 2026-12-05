@@ -3,12 +3,13 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
-  History,
+  Image as ImageIcon,
   LayoutDashboard,
   Package,
   Settings,
   ShieldCheck,
   ShoppingCart,
+  Star,
   TicketPercent,
   Users,
   Warehouse,
@@ -30,24 +31,33 @@ const ICON_MAP: Record<NavItem['iconName'], typeof LayoutDashboard> = {
   BarChart3,
   ShieldCheck,
   Settings,
-  History,
+  Star,
+  Image: ImageIcon,
 }
 
 function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
-  const toggleSidebar = useLayoutStore((s) => s.toggleSidebar)
-
   return (
     <div className="flex h-full flex-col bg-white dark:bg-slate-900">
-      {/* orange */}
-      <div className="flex h-16 items-center justify-between border-b border-slate-100 px-4 dark:border-slate-800/80">
+      {/* Brand */}
+      <div
+        className={cn(
+          'flex h-16 shrink-0 items-center border-b border-slate-100 dark:border-slate-800/80',
+          collapsed ? 'justify-center px-2' : 'px-4',
+        )}
+      >
         <NavLink
           to="/"
           onClick={onNavigate}
-          className="flex items-center gap-2.5 overflow-hidden"
+          className={cn(
+            'flex items-center overflow-hidden',
+            collapsed ? 'justify-center' : 'gap-3',
+          )}
         >
-          <div className="brand-gradient flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-blue-300/25 text-sm font-bold text-white shadow-sm shadow-blue-950/25">
-            W
-          </div>
+          <img
+            src="/logo/wearaah-favicon.png"
+            alt="Wearaah"
+            className="h-9 w-9 shrink-0 rounded-xl object-contain shadow-xs"
+          />
           {!collapsed && (
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">
@@ -59,21 +69,24 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
             </div>
           )}
         </NavLink>
-
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="hidden h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 lg:inline-flex cursor-pointer"
-        >
-          {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-        </button>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-        {SIDEBAR_NAV_GROUPS.map((group) => (
-          <div key={group.title} className="space-y-1">
+      <nav
+        aria-label="Main navigation"
+        className={cn(
+          'flex-1 overflow-y-auto py-4',
+          collapsed ? 'space-y-4 px-2.5' : 'space-y-5 px-3',
+        )}
+      >
+        {SIDEBAR_NAV_GROUPS.map((group, groupIdx) => (
+          <div
+            key={group.title}
+            className={cn(
+              'space-y-1',
+              collapsed && groupIdx > 0 && 'border-t border-slate-100 pt-3 dark:border-slate-800/80',
+            )}
+          >
             {!collapsed && (
               <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                 {group.title}
@@ -88,24 +101,38 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                   end={item.path === '/'}
                   onClick={onNavigate}
                   title={collapsed ? item.label : undefined}
+                  aria-label={collapsed ? item.label : undefined}
                   className={({ isActive }) =>
                     cn(
-                      'group flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors duration-150',
-                      collapsed && 'justify-center px-0',
+                      'group flex items-center rounded-xl text-sm font-medium transition-colors duration-150',
+                      collapsed
+                        ? 'mx-auto h-10 w-10 justify-center px-0'
+                        : 'gap-3 px-2.5 py-2',
                       isActive
-                        ? 'bg-orange-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
+                        ? 'bg-brand-600 text-white shadow-xs dark:bg-brand-600 dark:text-white'
                         : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100',
                     )
                   }
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && (
+                  {({ isActive }) => (
                     <>
-                      <span className="flex-1 truncate">{item.label}</span>
-                      {item.badge && (
-                        <span className="rounded-full bg-brand-100 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 tabular-nums dark:bg-orange-500/20 dark:text-orange-300">
-                          {item.badge}
-                        </span>
+                      <Icon className="h-[18px] w-[18px] shrink-0" />
+                      {!collapsed && (
+                        <>
+                          <span className="flex-1 truncate">{item.label}</span>
+                          {item.badge && (
+                            <span
+                              className={cn(
+                                'rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+                                isActive
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300',
+                              )}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                        </>
                       )}
                     </>
                   )}
@@ -136,19 +163,35 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
 }
 
 export function Sidebar() {
-  const { sidebarCollapsed, mobileSidebarOpen, setMobileSidebarOpen } = useLayoutStore()
+  const { sidebarCollapsed, mobileSidebarOpen, toggleSidebar, setMobileSidebarOpen } =
+    useLayoutStore()
 
   return (
     <>
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          'no-print hidden shrink-0 border-r border-slate-200/80 transition-all duration-200 dark:border-slate-800/90 lg:block',
-          sidebarCollapsed ? 'w-[72px]' : 'w-64',
+          'no-print relative hidden shrink-0 border-r border-slate-200/80 transition-[width] duration-200 dark:border-slate-800/90 lg:block',
+          sidebarCollapsed ? 'w-[84px]' : 'w-64',
         )}
       >
         <div className="sticky top-0 h-screen">
           <SidebarContent collapsed={sidebarCollapsed} />
+
+          {/* Collapse / Expand toggle button */}
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="absolute -right-3 top-5 z-20 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-xs transition hover:border-brand-300 hover:text-brand-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 cursor-pointer"
+          >
+            {sidebarCollapsed ? (
+              <ChevronRight className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronLeft className="h-3.5 w-3.5" />
+            )}
+          </button>
         </div>
       </aside>
 
@@ -164,7 +207,7 @@ export function Sidebar() {
               type="button"
               onClick={() => setMobileSidebarOpen(false)}
               aria-label="Close navigation menu"
-              className="absolute right-3 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="absolute right-3 top-4 z-10 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>

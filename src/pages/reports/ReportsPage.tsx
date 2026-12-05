@@ -27,10 +27,10 @@ import { dashboardService } from '@/services/operationsService'
 import { productService } from '@/services/productService'
 import { useToastStore } from '@/store/useToastStore'
 import type { DateRangePreset } from '@/types'
-import { exportToCsv, formatCurrency } from '@/utils/format'
+import { exportToCsv, formatCompactCurrency, formatCurrency } from '@/utils/format'
 
 const CHANNEL_DATA = [
-  { name: 'Direct Storefront', value: 62, color: '#4f46e5' },
+  { name: 'Direct Storefront', value: 62, color: 'var(--color-brand-600)' },
   { name: 'Mobile App', value: 24, color: '#10b981' },
   { name: 'Instagram Shop', value: 14, color: '#f59e0b' },
 ]
@@ -131,10 +131,10 @@ export function ReportsPage() {
                   <YAxis
                     tick={{ fontSize: 11, fill: '#64748b' }}
                     axisLine={false}
-                    tickFormatter={(v: number) => `$${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
+                    tickFormatter={(v: number) => formatCompactCurrency(v)}
                   />
                   <Tooltip formatter={(value) => formatCurrency(Number(value ?? 0))} />
-                  <Bar dataKey="revenue" name="Revenue" fill="#4f46e5" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="revenue" name="Revenue" fill="var(--color-brand-600)" radius={[6, 6, 0, 0]} />
                   <Bar dataKey="profit" name="Profit" fill="#10b981" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>

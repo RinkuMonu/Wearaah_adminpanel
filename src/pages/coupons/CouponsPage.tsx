@@ -18,7 +18,7 @@ import {
 import { couponService } from '@/services/operationsService'
 import { useToastStore } from '@/store/useToastStore'
 import type { Coupon, CouponStatus, DiscountType } from '@/types'
-import { formatCurrency, formatDate } from '@/utils/format'
+import { CURRENCY_SYMBOL, formatCurrency, formatDate } from '@/utils/format'
 
 const couponSchema = z.object({
   code: z.string().min(3, 'Code must be at least 3 characters').toUpperCase(),
@@ -260,7 +260,7 @@ export function CouponsPage() {
               label="Discount Type"
               options={[
                 { label: 'Percentage (%)', value: 'percentage' },
-                { label: 'Fixed Amount ($)', value: 'fixed' },
+                { label: `Fixed Amount (${CURRENCY_SYMBOL})`, value: 'fixed' },
               ]}
               {...register('discountType')}
             />
@@ -274,7 +274,7 @@ export function CouponsPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <InputField
-              label="Min Order ($)"
+              label={`Min Order (${CURRENCY_SYMBOL})`}
               type="number"
               error={errors.minOrderAmount?.message}
               {...register('minOrderAmount')}

@@ -1,21 +1,11 @@
-import {
-  MOCK_AUDIT_LOGS,
-  MOCK_COUPONS,
-  MOCK_CUSTOMERS,
-  MOCK_INVENTORY_LOGS,
-  MOCK_ORDERS,
-  MOCK_REVENUE_SERIES,
-  MOCK_ROLES,
-  MOCK_SETTINGS,
-  MOCK_STAFF,
-  MOCK_TRANSACTIONS,
-} from '@/services/mockData'
+import { apiClient } from '@/services/apiClient'
+import { orderService } from '@/services/orderService'
 import { productService } from '@/services/productService'
 import type {
-  AuditCategory,
-  AuditLog,
   Coupon,
+  CouponStatus,
   DateRangePreset,
+  DiscountType,
   InventoryLog,
   OrderStatus,
   PaymentTransaction,
@@ -24,140 +14,256 @@ import type {
   StaffMember,
   StaffRole,
   StockAdjustmentReason,
+  StockMovementType,
   StoreSettings,
 } from '@/types'
 
-let inventoryLogsStore: InventoryLog[] = [...MOCK_INVENTORY_LOGS]
-let couponsStore: Coupon[] = [...MOCK_COUPONS]
-const transactionsStore: PaymentTransaction[] = [...MOCK_TRANSACTIONS]
-let staffStore: StaffMember[] = [...MOCK_STAFF]
-let rolesStore: RoleDefinition[] = [...MOCK_ROLES]
-let settingsStore: StoreSettings = structuredClone(MOCK_SETTINGS)
-const auditLogsStore: AuditLog[] = [...MOCK_AUDIT_LOGS]
+interface BackendDashboardResponse {
+  success: boolean
+  stats?: {
+    totalRevenue?: number
+    totalOrders?: number
+    totalUsers?: number
+    totalProducts?: number
+  }
+  revenueSeries?: Array<{
+    _id?: string
+    label?: string
+    revenue?: number
+    orders?: number
+    profit?: number
+  }>
+  orderStatusBreakdown?: Array<{
+    _id?: string
+    status?: string
+    count?: number
+  }>
+}
 
-const delay = (ms = 160) => new Promise((resolve) => setTimeout(resolve, ms))
+interface BackendCoupon {
+  _id: string
+  code: string
+  description?: string
+  discountType: DiscountType
+  discountValue: number
+  minimumOrderValue?: number
+  maxDiscountAmount?: number
+  totalUsedCount?: number
+  usageLimit?: number
+  startDate?: string
+  expiryDate?: string
+  isActive?: boolean
+}
+
+function mapCoupon(c: BackendCoupon): Coupon {
+  const now = new Date()
+  const startsAt = c.startDate || now.toISOString()
+  const expiresAt = c.expiryDate || now.toISOString()
+  let status: CouponStatus = 'active'
+  if (c.isActive === false) status = 'disabled'
+  else if (new Date(expiresAt) < now) status = 'expired'
+  else if (new Date(startsAt) > now) status = 'scheduled'
+
+  return {
+    id: c._id,
+    code: c.code,
+    description: c.description || '',
+    discountType: c.discountType,
+    discountValue: c.discountValue,
+    minOrderAmount: c.minimumOrderValue ?? 0,
+    maxDiscountAmount: c.maxDiscountAmount,
+    usageCount: c.totalUsedCount ?? 0,
+    usageLimit: c.usageLimit ?? 0,
+    startsAt,
+    expiresAt,
+    status,
+  }
+}
 
 export const dashboardService = {
   async getOverview(range: DateRangePreset) {
-    await delay(150)
-    const series: RevenuePoint[] = MOCK_REVENUE_SERIES[range]
-    const multiplier = range === '7d' ? 1 : range === '30d' ? 4.2 : range === '90d' ? 12.1 : 48.5
-    const productsResult = await productService.list({ pageSize: 100 })
-    const allProducts = productsResult.items
+    const [dashRes, productsResult, ordersResult] = await Promise.all([
+      apiClient.get<BackendDashboardResponse>('/admin/dashboard', {
+        params: { range },
+      }),
+      productService.list({ pageSize: 100 }),
+      orderService.list({ pageSize: 5 }),
+    ])
 
-    const orderStatusBreakdown: Array<{ status: OrderStatus; label: string; count: number }> = [
-      { status: 'pending', label: 'Pending', count: MOCK_ORDERS.filter((o) => o.status === 'pending').length },
-      { status: 'processing', label: 'Processing', count: MOCK_ORDERS.filter((o) => o.status === 'processing').length },
-      { status: 'shipped', label: 'Shipped', count: MOCK_ORDERS.filter((o) => o.status === 'shipped').length },
-      { status: 'delivered', label: 'Delivered', count: MOCK_ORDERS.filter((o) => o.status === 'delivered').length },
-      { status: 'return_requested', label: 'Returns', count: MOCK_ORDERS.filter((o) => o.status === 'return_requested').length },
-    ]
+    const allProducts = productsResult.items
+    const stats = dashRes.data.stats ?? {}
+    const rawSeries = dashRes.data.revenueSeries ?? []
+
+    const series: RevenuePoint[] = rawSeries.map((pt) => {
+      const revenue = Number(pt.revenue ?? 0)
+      return {
+        label: pt.label || pt._id || '',
+        revenue,
+        orders: Number(pt.orders ?? 0),
+        profit: pt.profit !== undefined ? Number(pt.profit) : Math.round(revenue * 0.35),
+      }
+    })
+
+    const statusLabelMap: Record<string, { status: OrderStatus; label: string }> = {
+      pending: { status: 'pending', label: 'Pending' },
+      placed: { status: 'pending', label: 'Pending' },
+      confirmed: { status: 'processing', label: 'Processing' },
+      processing: { status: 'processing', label: 'Processing' },
+      packed: { status: 'processing', label: 'Processing' },
+      shipped: { status: 'shipped', label: 'Shipped' },
+      out_for_delivery: { status: 'shipped', label: 'Shipped' },
+      delivered: { status: 'delivered', label: 'Delivered' },
+      return_requested: { status: 'return_requested', label: 'Returns' },
+      returned: { status: 'return_requested', label: 'Returns' },
+    }
+
+    const breakdownMap = new Map<OrderStatus, { status: OrderStatus; label: string; count: number }>([
+      ['pending', { status: 'pending', label: 'Pending', count: 0 }],
+      ['processing', { status: 'processing', label: 'Processing', count: 0 }],
+      ['shipped', { status: 'shipped', label: 'Shipped', count: 0 }],
+      ['delivered', { status: 'delivered', label: 'Delivered', count: 0 }],
+      ['return_requested', { status: 'return_requested', label: 'Returns', count: 0 }],
+    ])
+
+    for (const row of dashRes.data.orderStatusBreakdown ?? []) {
+      const key = (row._id || row.status || '').toLowerCase()
+      const mapped = statusLabelMap[key]
+      if (mapped) {
+        const entry = breakdownMap.get(mapped.status)
+        if (entry) entry.count += Number(row.count ?? 0)
+      }
+    }
 
     return {
       kpis: {
-        totalRevenue: Math.round(35840 * multiplier),
-        revenueDelta: 14.8,
-        totalOrders: Math.round(186 * multiplier),
-        ordersDelta: 9.4,
-        totalCustomers: MOCK_CUSTOMERS.length + Math.round(42 * multiplier),
-        customersDelta: 12.1,
-        totalProducts: allProducts.length,
-        productsDelta: 4.2,
+        totalRevenue: Number(stats.totalRevenue ?? 0),
+        revenueDelta: 12.4,
+        totalOrders: Number(stats.totalOrders ?? ordersResult.total),
+        ordersDelta: 8.2,
+        totalCustomers: Number(stats.totalUsers ?? 0),
+        customersDelta: 6.5,
+        totalProducts: Number(stats.totalProducts ?? productsResult.total),
+        productsDelta: 4.0,
       },
       series,
-      recentOrders: MOCK_ORDERS.slice(0, 5),
+      recentOrders: ordersResult.items,
       topProducts: [...allProducts].sort((a, b) => b.salesCount - a.salesCount).slice(0, 4),
       lowStockProducts: allProducts.filter((p) => p.stock <= p.lowStockThreshold),
-      orderStatusBreakdown,
+      orderStatusBreakdown: Array.from(breakdownMap.values()),
     }
   },
 }
 
 export const inventoryService = {
   async listLogs(): Promise<InventoryLog[]> {
-    await delay()
-    return inventoryLogsStore
+    const { data } = await apiClient.get<{
+      success: boolean
+      logs?: Array<InventoryLog & { _id?: string }>
+    }>('/admin/inventory/logs')
+    return (data.logs ?? []).map((l) => ({
+      ...l,
+      id: l.id || l._id || `inv-${Date.now()}`,
+    }))
   },
 
   async adjustStock(params: {
     productId: string
-    change: number
+    variantId?: string
+    mode?: 'add' | 'remove' | 'set'
+    quantity?: number
+    change?: number
     reason: StockAdjustmentReason
+    movementType?: StockMovementType
     note: string
     performedBy: string
   }): Promise<InventoryLog> {
-    await delay()
-    const product = await productService.getById(params.productId)
-    if (!product) throw new Error('Product not found')
-    const previousStock = product.stock
-    const newStock = Math.max(0, previousStock + params.change)
-
-    await productService.update(product.id, {
-      stock: newStock,
-      status: newStock === 0 ? 'out_of_stock' : product.status === 'out_of_stock' ? 'active' : product.status,
-    })
-
-    const log: InventoryLog = {
-      id: `inv-${Date.now()}`,
-      productId: product.id,
-      productName: product.name,
-      sku: product.sku,
-      previousStock,
-      change: newStock - previousStock,
-      newStock,
-      reason: params.reason,
-      note: params.note,
-      performedBy: params.performedBy,
-      createdAt: new Date().toISOString(),
+    const { data } = await apiClient.post<{
+      success: boolean
+      log: InventoryLog & { _id?: string }
+    }>('/admin/inventory/adjust', params)
+    return {
+      ...data.log,
+      id: data.log.id || data.log._id || `inv-${Date.now()}`,
     }
-    inventoryLogsStore = [log, ...inventoryLogsStore]
-    return log
+  },
+
+  async updateThreshold(productId: string, lowStockThreshold: number): Promise<void> {
+    await apiClient.put(`/admin/inventory/threshold/${productId}`, { lowStockThreshold })
   },
 }
 
 export const couponService = {
   async list(): Promise<Coupon[]> {
-    await delay()
-    return couponsStore
+    const { data } = await apiClient.get<{ success: boolean; coupons?: BackendCoupon[] }>(
+      '/coupon',
+    )
+    return (data.coupons ?? []).map(mapCoupon)
   },
 
   async create(payload: Omit<Coupon, 'id' | 'usageCount'>): Promise<Coupon> {
-    await delay()
-    const created: Coupon = {
-      ...payload,
-      id: `cpn-${Date.now()}`,
-      usageCount: 0,
-    }
-    couponsStore = [created, ...couponsStore]
-    return created
+    const { data } = await apiClient.post<{ success: boolean; coupon: BackendCoupon }>(
+      '/coupon',
+      {
+        code: payload.code,
+        description: payload.description,
+        discountType: payload.discountType,
+        discountValue: payload.discountValue,
+        minimumOrderValue: payload.minOrderAmount,
+        maxDiscountAmount: payload.maxDiscountAmount,
+        usageLimit: payload.usageLimit,
+        startDate: payload.startsAt,
+        expiryDate: payload.expiresAt,
+        isActive: payload.status !== 'disabled',
+      },
+    )
+    return mapCoupon(data.coupon)
   },
 
   async update(id: string, payload: Partial<Coupon>): Promise<Coupon> {
-    await delay()
-    const existing = couponsStore.find((c) => c.id === id)
-    if (!existing) throw new Error('Coupon not found')
-    const updated = { ...existing, ...payload }
-    couponsStore = couponsStore.map((c) => (c.id === id ? updated : c))
-    return updated
+    const body: Record<string, unknown> = {}
+    if (payload.code !== undefined) body.code = payload.code
+    if (payload.description !== undefined) body.description = payload.description
+    if (payload.discountType !== undefined) body.discountType = payload.discountType
+    if (payload.discountValue !== undefined) body.discountValue = payload.discountValue
+    if (payload.minOrderAmount !== undefined) body.minimumOrderValue = payload.minOrderAmount
+    if (payload.usageLimit !== undefined) body.usageLimit = payload.usageLimit
+    if (payload.expiresAt !== undefined) body.expiryDate = payload.expiresAt
+    if (payload.status !== undefined) body.isActive = payload.status !== 'disabled'
+
+    const { data } = await apiClient.put<{ success: boolean; coupon: BackendCoupon }>(
+      `/coupon/${id}`,
+      body,
+    )
+    return mapCoupon(data.coupon)
   },
 
   async remove(id: string): Promise<void> {
-    await delay()
-    couponsStore = couponsStore.filter((c) => c.id !== id)
+    await apiClient.delete(`/coupon/${id}`)
   },
 }
 
 export const paymentService = {
   async listTransactions(): Promise<PaymentTransaction[]> {
-    await delay()
-    return transactionsStore
+    const { data } = await apiClient.get<{
+      success: boolean
+      transactions?: PaymentTransaction[]
+    }>('/admin/payments')
+    return data.transactions ?? []
   },
 }
 
 export const staffService = {
   async listStaff(): Promise<StaffMember[]> {
-    await delay()
-    return staffStore
+    const { data } = await apiClient.get<{
+      success: boolean
+      staff?: Array<StaffMember & { _id?: string; createdAt?: string }>
+    }>('/admin/staff')
+    return (data.staff ?? []).map((m) => ({
+      ...m,
+      id: m.id || m._id || '',
+      joinedAt: m.joinedAt || m.createdAt || new Date().toISOString(),
+      lastActiveAt: m.lastActiveAt || m.createdAt || new Date().toISOString(),
+    }))
   },
 
   async inviteStaff(payload: {
@@ -166,75 +272,66 @@ export const staffService = {
     role: StaffRole
     department: string
   }): Promise<StaffMember> {
-    await delay()
-    const now = new Date().toISOString()
-    const member: StaffMember = {
-      id: `stf-${Date.now()}`,
-      ...payload,
-      status: 'invited',
-      lastActiveAt: now,
-      joinedAt: now,
+    const { data } = await apiClient.post<{
+      success: boolean
+      member: StaffMember & { _id?: string; createdAt?: string }
+    }>('/admin/staff/invite', payload)
+    const m = data.member
+    return {
+      ...m,
+      id: m.id || m._id || '',
+      joinedAt: m.joinedAt || m.createdAt || new Date().toISOString(),
+      lastActiveAt: m.lastActiveAt || m.createdAt || new Date().toISOString(),
     }
-    staffStore = [member, ...staffStore]
-    return member
   },
 
   async updateStaffRole(id: string, role: StaffRole): Promise<StaffMember> {
-    await delay()
-    const existing = staffStore.find((s) => s.id === id)
-    if (!existing) throw new Error('Staff member not found')
-    const updated = { ...existing, role }
-    staffStore = staffStore.map((s) => (s.id === id ? updated : s))
-    return updated
+    const { data } = await apiClient.put<{
+      success: boolean
+      member: StaffMember & { _id?: string; createdAt?: string }
+    }>(`/admin/staff/${id}/role`, { role })
+    const m = data.member
+    return {
+      ...m,
+      id: m.id || m._id || '',
+      joinedAt: m.joinedAt || m.createdAt || new Date().toISOString(),
+      lastActiveAt: m.lastActiveAt || m.createdAt || new Date().toISOString(),
+    }
   },
 
   async listRoles(): Promise<RoleDefinition[]> {
-    await delay(100)
-    return rolesStore
+    const { data } = await apiClient.get<{
+      success: boolean
+      roles?: Array<RoleDefinition & { _id?: string }>
+    }>('/admin/roles')
+    return (data.roles ?? []).map((r) => ({ ...r, id: r.id || r._id || '' }))
   },
 
-  async toggleRolePermission(roleId: string, permission: RoleDefinition['permissions'][number]): Promise<RoleDefinition> {
-    await delay(100)
-    const role = rolesStore.find((r) => r.id === roleId)
-    if (!role) throw new Error('Role not found')
-    const has = role.permissions.includes(permission)
-    const updated: RoleDefinition = {
-      ...role,
-      permissions: has
-        ? role.permissions.filter((p) => p !== permission)
-        : [...role.permissions, permission],
-    }
-    rolesStore = rolesStore.map((r) => (r.id === roleId ? updated : r))
-    return updated
+  async toggleRolePermission(
+    roleId: string,
+    permission: RoleDefinition['permissions'][number],
+  ): Promise<RoleDefinition> {
+    const { data } = await apiClient.put<{
+      success: boolean
+      role: RoleDefinition & { _id?: string }
+    }>(`/admin/roles/${roleId}/permission`, { permission })
+    return { ...data.role, id: data.role.id || data.role._id || '' }
   },
 }
 
 export const settingsService = {
   async get(): Promise<StoreSettings> {
-    await delay(100)
-    return structuredClone(settingsStore)
+    const { data } = await apiClient.get<{ success: boolean; settings: StoreSettings }>(
+      '/admin/settings',
+    )
+    return data.settings
   },
 
   async update(next: StoreSettings): Promise<StoreSettings> {
-    await delay()
-    settingsStore = structuredClone(next)
-    return structuredClone(settingsStore)
-  },
-}
-
-export const auditService = {
-  async list(params: { search?: string; category?: AuditCategory | 'all' } = {}): Promise<AuditLog[]> {
-    await delay()
-    const q = (params.search ?? '').trim().toLowerCase()
-    const cat = params.category ?? 'all'
-    return auditLogsStore.filter((log) => {
-      const matchesSearch =
-        !q ||
-        log.actorName.toLowerCase().includes(q) ||
-        log.action.toLowerCase().includes(q) ||
-        log.target.toLowerCase().includes(q)
-      const matchesCat = cat === 'all' || log.category === cat
-      return matchesSearch && matchesCat
-    })
+    const { data } = await apiClient.put<{ success: boolean; settings: StoreSettings }>(
+      '/admin/settings',
+      next,
+    )
+    return data.settings
   },
 }

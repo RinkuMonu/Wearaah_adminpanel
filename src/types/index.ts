@@ -21,6 +21,7 @@ export type StaffRole = 'Super Admin' | 'Store Manager' | 'Inventory Lead' | 'Su
 
 export interface AdminUser {
   id: string
+  username?: string
   name: string
   email: string
   role: StaffRole
@@ -44,6 +45,7 @@ export interface ProductVariant {
   sku: string
   price: number
   stock: number
+  reservedStock?: number
   attributes: Record<string, string>
 }
 
@@ -68,6 +70,7 @@ export interface Product {
   compareAtPrice?: number
   costPerItem: number
   stock: number
+  reservedStock?: number
   lowStockThreshold: number
   status: ProductStatus
   images: string[]
@@ -174,14 +177,25 @@ export type StockAdjustmentReason =
   | 'audit_correction'
   | 'order_fulfillment'
 
+export type StockMovementType =
+  | 'stock_added'
+  | 'stock_removed'
+  | 'manual_adjustment'
+  | 'order_reserved'
+  | 'order_released'
+  | 'order_returned'
+
 export interface InventoryLog {
   id: string
   productId: string
   productName: string
   sku: string
+  variantId?: string
+  variantLabel?: string
   previousStock: number
   change: number
   newStock: number
+  movementType?: StockMovementType
   reason: StockAdjustmentReason
   note: string
   performedBy: string
@@ -318,6 +332,61 @@ export interface AuditLog {
   userAgent: string
   status: 'success' | 'warning' | 'failed'
   createdAt: string
+}
+
+/* ---------------- Reviews & Ratings ---------------- */
+export type ReviewStatus = 'approved' | 'pending' | 'rejected' | 'reported'
+
+export interface ProductReview {
+  id: string
+  customerName: string
+  customerEmail: string
+  customerAvatar?: string
+  productId: string
+  productName: string
+  productImage: string
+  rating: 1 | 2 | 3 | 4 | 5
+  title: string
+  comment: string
+  photos?: string[]
+  status: ReviewStatus
+  reportReason?: string
+  verifiedPurchase: boolean
+  createdAt: string
+}
+
+/* ---------------- Storefront Banners ---------------- */
+export type BannerStatus = 'active' | 'scheduled' | 'draft' | 'expired'
+
+export type BannerPlacement =
+  | 'homepage_hero'
+  | 'homepage_promo'
+  | 'homepage_middle'
+  | 'homepage_bottom'
+  | 'category_page'
+  | 'sale_promo'
+
+export type BannerType = 'hero' | 'promotional' | 'collection' | 'sale'
+
+export interface StorefrontBanner {
+  id: string
+  title: string
+  description?: string
+  bannerType: BannerType
+  desktopImage: string
+  mobileImage: string
+  heading?: string
+  subheading?: string
+  ctaText?: string
+  ctaLink?: string
+  hideOverlayContent: boolean
+  placement: BannerPlacement
+  displayOrder: number
+  startDate?: string
+  endDate?: string
+  enabled: boolean
+  status: BannerStatus
+  updatedAt: string
 }
 
 /* ---------------- Dashboard ---------------- */

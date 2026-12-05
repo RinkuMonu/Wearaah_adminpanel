@@ -1,0 +1,57 @@
+import type { BannerPlacement, BannerType } from '@/types'
+
+export const PLACEMENT_OPTIONS: Array<{ label: string; value: BannerPlacement }> = [
+  { label: 'Homepage Hero Banner', value: 'homepage_hero' },
+  { label: 'Homepage Promotional Banner', value: 'homepage_promo' },
+  { label: 'Homepage Middle Banner', value: 'homepage_middle' },
+  { label: 'Homepage Bottom Banner', value: 'homepage_bottom' },
+  { label: 'Category Page Banner', value: 'category_page' },
+  { label: 'Sale / Promotional Banner', value: 'sale_promo' },
+]
+
+export const PLACEMENT_LABELS: Record<BannerPlacement, string> = {
+  homepage_hero: 'Homepage Hero Banner',
+  homepage_promo: 'Homepage Promotional Banner',
+  homepage_middle: 'Homepage Middle Banner',
+  homepage_bottom: 'Homepage Bottom Banner',
+  category_page: 'Category Page Banner',
+  sale_promo: 'Sale / Promotional Banner',
+}
+
+export const BANNER_TYPE_OPTIONS: Array<{ label: string; value: BannerType }> = [
+  { label: 'Hero Campaign', value: 'hero' },
+  { label: 'Promotional', value: 'promotional' },
+  { label: 'Collection Spotlight', value: 'collection' },
+  { label: 'Sale / Offer', value: 'sale' },
+]
+
+export const BANNER_TYPE_LABELS: Record<BannerType, string> = {
+  hero: 'Hero Campaign',
+  promotional: 'Promotional',
+  collection: 'Collection Spotlight',
+  sale: 'Sale / Offer',
+}
+
+const ACCEPTED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const ACCEPTED_EXTENSIONS = /\.(jpe?g|png|webp)$/i
+
+export function isSupportedBannerImage(file: File): boolean {
+  if (file.size <= 0) return false
+  if (ACCEPTED_MIME_TYPES.has(file.type)) return true
+  return ACCEPTED_EXTENSIONS.test(file.name)
+}
+
+export function readBannerFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result)
+      } else {
+        reject(new Error(`Unable to read "${file.name}".`))
+      }
+    }
+    reader.onerror = () => reject(new Error(`Failed to load "${file.name}".`))
+    reader.readAsDataURL(file)
+  })
+}

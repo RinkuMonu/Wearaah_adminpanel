@@ -3,8 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   ArrowUpRight,
-  CalendarDays,
-  CircleDollarSign,
+  IndianRupee,
   Package,
   Plus,
   ShoppingBag,
@@ -50,40 +49,53 @@ export function DashboardPage() {
     data?.orderStatusBreakdown.reduce((total, item) => total + item.count, 0) || 1
 
   return (
-    <div className="dashboard-page mx-auto max-w-[1600px] space-y-6">
-      <section className="dashboard-enter flex flex-col gap-5 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-7 xl:flex-row xl:items-center xl:justify-between">
-        <div className="max-w-2xl">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-orange-700 dark:bg-orange-500/10 dark:text-orange-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            Store overview
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">
-            Your business, in focus.
-          </h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-            A live look at sales, orders, and the details that keep your store moving.
-          </p>
+    <div className="dashboard-page space-y-7">
+      {/* Hero Section */}
+      <section className="dashboard-enter relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-brand-900 via-brand-800 to-brand-600 px-6 py-7 text-white shadow-xl shadow-brand-900/15 sm:px-8 sm:py-9">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+        >
+          <div className="absolute -right-16 -top-32 h-80 w-80 rounded-full bg-brand-400/20 blur-3xl" />
+          <div className="absolute bottom-[-9rem] right-[22%] h-64 w-64 rounded-full bg-brand-300/15 blur-3xl" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)] [background-size:22px_22px] opacity-30" />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-            <CalendarDays className="h-4 w-4 text-orange-600 dark:text-orange-400" />
-            Reporting period
+        <div className="relative flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium tracking-wide text-brand-100 backdrop-blur">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              STORE PERFORMANCE
+            </div>
+
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              Your store, at a glance
+            </h1>
+
+            <p className="mt-2 max-w-xl text-sm leading-6 text-brand-100/85">
+              Track sales, orders, and inventory from one clear view. Here’s what’s happening
+              across your store.
+            </p>
           </div>
-          <FilterDropdown
-            value={dateRange}
-            onChange={(value) => setDateRange(value as DateRangePreset)}
-            options={DATE_OPTIONS}
-            className="[&_select]:h-10 [&_select]:rounded-xl [&_select]:bg-white dark:[&_select]:bg-slate-900"
-          />
-          <Button
-            size="md"
-            leftIcon={<Plus className="h-4 w-4" />}
-            onClick={() => navigate('/products/new')}
-            className="h-10 rounded-xl px-4"
-          >
-            Add product
-          </Button>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <FilterDropdown
+              value={dateRange}
+              onChange={(val) => setDateRange(val as DateRangePreset)}
+              options={DATE_OPTIONS}
+              variant="hero"
+            />
+
+            <Button
+              variant="outline"
+              size="md"
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={() => navigate('/products/new')}
+              className="h-10 rounded-xl border-white bg-white px-4 text-brand-900 shadow-lg shadow-brand-900/10 hover:border-white hover:bg-brand-50 hover:text-brand-900"
+            >
+              Add Product
+            </Button>
+          </div>
         </div>
       </section>
 
@@ -115,9 +127,9 @@ export function DashboardPage() {
                 title="Total revenue"
                 value={formatCurrency(data.kpis.totalRevenue)}
                 delta={data.kpis.revenueDelta}
-                icon={<CircleDollarSign className="h-5 w-5" />}
-                className="!rounded-2xl !border-orange-200/70 !bg-gradient-to-br !from-orange-50 !to-white dark:!border-orange-900/40 dark:!from-orange-950/30 dark:!to-slate-900"
-                iconBgClass="bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
+                icon={<IndianRupee className="h-5 w-5" />}
+                className="!rounded-2xl !border-brand-100 !bg-brand-50/50 dark:!border-brand-500/20 dark:!bg-brand-500/10"
+                iconBgClass="bg-brand-50 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300"
               />
             </div>
             <div className="dashboard-enter dashboard-stat" style={{ animationDelay: '100ms' }}>
@@ -169,7 +181,7 @@ export function DashboardPage() {
                 </div>
                 <Link
                   to="/orders"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-orange-700 hover:text-orange-800 dark:text-orange-300 dark:hover:text-orange-200"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700 hover:underline dark:text-brand-300"
                 >
                   View orders <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
@@ -188,7 +200,7 @@ export function DashboardPage() {
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-orange-500 to-amber-400 transition-all duration-700 ease-out"
+                          className="h-full rounded-full bg-brand-600 transition-all duration-700 ease-out"
                           style={{ width: `${percentage}%` }}
                         />
                       </div>

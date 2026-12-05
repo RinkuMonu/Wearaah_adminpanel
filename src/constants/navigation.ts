@@ -12,7 +12,8 @@ export interface NavItem {
     | 'BarChart3'
     | 'ShieldCheck'
     | 'Settings'
-    | 'History'
+    | 'Star'
+    | 'Image'
   badge?: string
 }
 
@@ -35,9 +36,16 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
       { label: 'Products', path: '/products', iconName: 'Package' },
       { label: 'Orders', path: '/orders', iconName: 'ShoppingCart', badge: '6' },
       { label: 'Customers', path: '/customers', iconName: 'Users' },
+      { label: 'Reviews & Ratings', path: '/reviews', iconName: 'Star' },
       { label: 'Inventory', path: '/inventory', iconName: 'Warehouse' },
       { label: 'Coupons & Discounts', path: '/coupons', iconName: 'TicketPercent' },
       { label: 'Payments', path: '/payments', iconName: 'CreditCard' },
+    ],
+  },
+  {
+    title: 'Storefront',
+    items: [
+      { label: 'Banners', path: '/banners', iconName: 'Image' },
     ],
   },
   {
@@ -45,7 +53,6 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Staff & Roles', path: '/staff', iconName: 'ShieldCheck' },
       { label: 'Settings', path: '/settings', iconName: 'Settings' },
-      { label: 'Audit Logs', path: '/audit-logs', iconName: 'History' },
     ],
   },
 ]
@@ -58,11 +65,12 @@ export const ROUTE_LABELS: Record<string, string> = {
   categories: 'Categories',
   orders: 'Orders',
   customers: 'Customers',
+  reviews: 'Reviews & Ratings',
   inventory: 'Inventory',
   coupons: 'Coupons & Discounts',
   payments: 'Payments',
+  banners: 'Banner Management',
   reports: 'Reports & Analytics',
   staff: 'Staff & Roles',
   settings: 'Settings',
-  'audit-logs': 'Audit Logs',
 }

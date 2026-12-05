@@ -1,38 +1,47 @@
 import { create } from 'zustand'
 import type { AdminUser } from '@/types'
 
+const TOKEN_KEY = 'wearaah_auth_token'
+const USER_KEY = 'wearaah_auth_user'
+
 interface AuthState {
   user: AdminUser | null
   isAuthenticated: boolean
-  pendingEmail: string | null
-  login: (user: AdminUser, token: string) => void
+  login: (user: AdminUser, token: string, rememberMe?: boolean) => void
   logout: () => void
-  setPendingEmail: (email: string | null) => void
 }
 
-const DEFAULT_ADMIN: AdminUser = {
-  id: 'adm-001',
-  name: 'Elena Vance',
-  email: 'elena.vance@wearaah.com',
-  role: 'Super Admin',
-  department: 'Executive Operations',
-  lastLoginAt: '2026-12-01T09:14:00Z',
+function readStoredSession(storage: Storage): { user: AdminUser; token: string } | null {
+  try {
+    const token = storage.getItem(TOKEN_KEY)
+    const rawUser = storage.getItem(USER_KEY)
+    if (!token || !rawUser || token === 'demo-jwt-token' || token === 'temp-demo-session-token') {
+      if (token === 'demo-jwt-token' || token === 'temp-demo-session-token') {
+        storage.removeItem(TOKEN_KEY)
+        storage.removeItem(USER_KEY)
+      }
+      return null
+    }
+    const user = JSON.parse(rawUser) as AdminUser
+    if (!user?.username && !user?.email) return null
+    return { user, token }
+  } catch {
+    return null
+  }
 }
 
 function getInitialAuth(): { user: AdminUser | null; isAuthenticated: boolean } {
-  const token = localStorage.getItem('wearaah_auth_token')
-  const storedUser = localStorage.getItem('wearaah_auth_user')
-  if (token && storedUser) {
-    try {
-      return { user: JSON.parse(storedUser) as AdminUser, isAuthenticated: true }
-    } catch {
-      return { user: DEFAULT_ADMIN, isAuthenticated: true }
-    }
+  const persistent = readStoredSession(localStorage)
+  if (persistent) {
+    return { user: persistent.user, isAuthenticated: true }
   }
-  // Auto-authenticate demo admin for immediate dashboard access; user can sign out to test full Auth flow.
-  localStorage.setItem('wearaah_auth_token', 'demo-jwt-token')
-  localStorage.setItem('wearaah_auth_user', JSON.stringify(DEFAULT_ADMIN))
-  return { user: DEFAULT_ADMIN, isAuthenticated: true }
+
+  const ephemeral = readStoredSession(sessionStorage)
+  if (ephemeral) {
+    return { user: ephemeral.user, isAuthenticated: true }
+  }
+
+  return { user: null, isAuthenticated: false }
 }
 
 const initial = getInitialAuth()
@@ -40,16 +49,23 @@ const initial = getInitialAuth()
 export const useAuthStore = create<AuthState>((set) => ({
   user: initial.user,
   isAuthenticated: initial.isAuthenticated,
-  pendingEmail: null,
-  login: (user, token) => {
-    localStorage.setItem('wearaah_auth_token', token)
-    localStorage.setItem('wearaah_auth_user', JSON.stringify(user))
-    set({ user, isAuthenticated: true, pendingEmail: null })
+  login: (user, token, rememberMe = false) => {
+    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(USER_KEY)
+    sessionStorage.removeItem(TOKEN_KEY)
+    sessionStorage.removeItem(USER_KEY)
+
+    const targetStorage = rememberMe ? localStorage : sessionStorage
+    targetStorage.setItem(TOKEN_KEY, token)
+    targetStorage.setItem(USER_KEY, JSON.stringify(user))
+
+    set({ user, isAuthenticated: true })
   },
   logout: () => {
-    localStorage.removeItem('wearaah_auth_token')
-    localStorage.removeItem('wearaah_auth_user')
+    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(USER_KEY)
+    sessionStorage.removeItem(TOKEN_KEY)
+    sessionStorage.removeItem(USER_KEY)
     set({ user: null, isAuthenticated: false })
   },
-  setPendingEmail: (email) => set({ pendingEmail: email }),
 }))

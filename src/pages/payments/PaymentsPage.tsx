@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CreditCard, DollarSign, RotateCcw } from 'lucide-react'
+import { CreditCard, IndianRupee, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -124,7 +124,7 @@ export function PaymentsPage() {
         <StatCard
           title="Gross Settled Volume"
           value={formatCurrency(grossVolume)}
-          icon={<DollarSign className="h-5 w-5" />}
+          icon={<IndianRupee className="h-5 w-5" />}
         />
         <StatCard
           title="Net Payouts"

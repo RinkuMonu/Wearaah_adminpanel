@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
-import { AuditLogsPage } from '@/pages/audit/AuditLogsPage'
+import { BannerFormPage } from '@/pages/banners/BannerFormPage'
+import { BannersPage } from '@/pages/banners/BannersPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
-import { OtpVerificationPage } from '@/pages/auth/OtpVerificationPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { CouponsPage } from '@/pages/coupons/CouponsPage'
 import { CustomerDetailPage } from '@/pages/customers/CustomerDetailPage'
@@ -20,6 +20,7 @@ import { ProductDetailPage } from '@/pages/products/ProductDetailPage'
 import { ProductFormPage } from '@/pages/products/ProductFormPage'
 import { ProductsListPage } from '@/pages/products/ProductsListPage'
 import { ReportsPage } from '@/pages/reports/ReportsPage'
+import { ReviewsPage } from '@/pages/reviews/ReviewsPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 import { StaffPage } from '@/pages/staff/StaffPage'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -40,7 +41,6 @@ export function AppRouter() {
         <Route index element={<Navigate to="/auth/login" replace />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="verify-otp" element={<OtpVerificationPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
       </Route>
 
@@ -70,6 +70,14 @@ export function AppRouter() {
         <Route path="customers" element={<CustomersListPage />} />
         <Route path="customers/:id" element={<CustomerDetailPage />} />
 
+        {/* Reviews & Ratings */}
+        <Route path="reviews" element={<ReviewsPage />} />
+
+        {/* Storefront Banners */}
+        <Route path="banners" element={<BannersPage />} />
+        <Route path="banners/new" element={<BannerFormPage />} />
+        <Route path="banners/:id/edit" element={<BannerFormPage />} />
+
         {/* Operations */}
         <Route path="inventory" element={<InventoryPage />} />
         <Route path="coupons" element={<CouponsPage />} />
@@ -77,7 +85,6 @@ export function AppRouter() {
         <Route path="reports" element={<ReportsPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="settings" element={<SettingsPage />} />
-        <Route path="audit-logs" element={<AuditLogsPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
