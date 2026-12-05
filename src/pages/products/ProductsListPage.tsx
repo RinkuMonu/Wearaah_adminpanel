@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Edit3, Eye, FolderTree, MoreVertical, Plus, Trash2 } from 'lucide-react'
+import { CheckCircle2, Edit3, Eye, FolderTree, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -7,7 +7,6 @@ import {
   Card,
   ConfirmModal,
   DataTable,
-  DropdownMenu,
   FilterDropdown,
   Pagination,
   SearchInput,
@@ -58,6 +57,27 @@ export function ProductsListPage() {
       addToast({ variant: 'success', title: 'Product deleted' })
       setDeleteTarget(null)
     },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to delete product',
+      })
+    },
+  })
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, nextStatus }: { id: string; nextStatus: ProductStatus }) =>
+      productService.updateStatus(id, nextStatus),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['products'] })
+      addToast({ variant: 'success', title: 'Product status updated' })
+    },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to update status',
+      })
+    },
   })
 
   const bulkStatusMutation = useMutation({
@@ -77,6 +97,12 @@ export function ProductsListPage() {
       addToast({ variant: 'success', title: 'Selected products deleted' })
       setSelectedIds([])
       setBulkDeleteOpen(false)
+    },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to delete selected products',
+      })
     },
   })
 
@@ -104,6 +130,48 @@ export function ProductsListPage() {
       render: (row) => (
         <span className="text-xs text-slate-600 dark:text-slate-300">{row.categoryName}</span>
       ),
+    },
+    {
+      key: 'colors',
+      header: 'Colors & Gallery',
+      render: (row) => {
+        const colors = row.colorVariants ?? []
+        const totalImages =
+          colors.length > 0
+            ? colors.reduce((sum, c) => sum + c.images.length, 0)
+            : row.images.length
+        const variantCount = colors.length > 0 ? colors.length : row.variants.length
+        return (
+          <div className="space-y-1">
+            {colors.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {colors.slice(0, 4).map((c) => (
+                  <span
+                    key={c.id}
+                    title={`${c.colorName} (${c.colorCode})`}
+                    className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full border border-slate-300 dark:border-slate-600"
+                      style={{ backgroundColor: c.colorCode }}
+                    />
+                    {c.colorName}
+                  </span>
+                ))}
+                {colors.length > 4 && (
+                  <span className="text-[10px] text-slate-400">+{colors.length - 4}</span>
+                )}
+              </div>
+            ) : (
+              <span className="text-xs text-slate-400">Single gallery</span>
+            )}
+            <p className="text-[11px] text-slate-400 tabular-nums">
+              {variantCount} variant{variantCount === 1 ? '' : 's'} • {totalImages} image
+              {totalImages === 1 ? '' : 's'}
+            </p>
+          </div>
+        )
+      },
     },
     {
       key: 'price',
@@ -138,38 +206,55 @@ export function ProductsListPage() {
     },
     {
       key: 'actions',
-      header: '',
+      header: 'Actions',
       align: 'right',
       render: (row) => (
-        <DropdownMenu
-          trigger={
-            <button
-              type="button"
-              aria-label="Product actions"
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              <MoreVertical className="h-4 w-4" />
-            </button>
-          }
-          items={[
-            {
-              label: 'View Details',
-              icon: <Eye className="h-3.5 w-3.5" />,
-              onClick: () => navigate(`/products/${row.id}`),
-            },
-            {
-              label: 'Edit Product',
-              icon: <Edit3 className="h-3.5 w-3.5" />,
-              onClick: () => navigate(`/products/${row.id}/edit`),
-            },
-            {
-              label: 'Delete',
-              icon: <Trash2 className="h-3.5 w-3.5" />,
-              danger: true,
-              onClick: () => setDeleteTarget(row),
-            },
-          ]}
-        />
+        <div
+          className="flex items-center justify-end gap-1"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            title={row.status !== 'active' ? 'Set Active' : 'Set Draft'}
+            aria-label={row.status !== 'active' ? 'Set Active' : 'Set Draft'}
+            onClick={() =>
+              statusMutation.mutate({
+                id: row.id,
+                nextStatus: row.status !== 'active' ? 'active' : 'draft',
+              })
+            }
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-500/10 cursor-pointer"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            title="View Details"
+            aria-label="View Details"
+            onClick={() => navigate(`/products/${row.id}`)}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <Eye className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            title="Edit Product"
+            aria-label="Edit Product"
+            onClick={() => navigate(`/products/${row.id}/edit`)}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-500/10 cursor-pointer"
+          >
+            <Edit3 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            title="Delete Product"
+            aria-label="Delete Product"
+            onClick={() => setDeleteTarget(row)}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 cursor-pointer"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
       ),
     },
   ]

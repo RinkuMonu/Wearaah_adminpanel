@@ -4,6 +4,7 @@ import type {
   PaginatedResponse,
   Product,
   ProductCategory,
+  ProductColorVariant,
   ProductStatus,
 } from '@/types'
 
@@ -35,7 +36,41 @@ export interface BrandOption {
 export type LegacyProductCreatePayload = Omit<
   Product,
   'id' | 'createdAt' | 'updatedAt' | 'salesCount' | 'rating'
->
+> & {
+  colorVariants?: ProductColorVariant[]
+}
+
+function appendColorVariantsToFormData(
+  formData: FormData,
+  colorVariants: ProductColorVariant[],
+): void {
+  const serialized = colorVariants.map((cv, cIdx) => ({
+    colorName: cv.colorName.trim(),
+    colorCode: cv.colorCode.trim().toUpperCase(),
+    isDefault: cv.isDefault,
+    images: cv.images.map((img, iIdx) => {
+      const uploadKey = `colorFile_${cIdx}_${iIdx}`
+      if (img.file) {
+        formData.append(uploadKey, img.file)
+        return { uploadKey, isPrimary: iIdx === 0, position: iIdx + 1 }
+      }
+      if (img.url.startsWith('data:')) {
+        const file = dataUrlToFile(img.url, `color-${cIdx}-${iIdx}.jpg`)
+        if (file) {
+          formData.append(uploadKey, file)
+          return { uploadKey, isPrimary: iIdx === 0, position: iIdx + 1 }
+        }
+      }
+      return {
+        url: img.url.replace(BACKEND_ORIGIN, ''),
+        isPrimary: iIdx === 0,
+        position: iIdx + 1,
+      }
+    }),
+  }))
+
+  formData.append('colorVariants', JSON.stringify(serialized))
+}
 
 function dataUrlToFile(dataUrl: string, filename: string): File | null {
   try {
@@ -76,6 +111,7 @@ export interface CreateProductPayload {
   stock: number
   lowStockThreshold: number
   sku?: string
+  sizes?: string[]
   files: File[]
 }
 
@@ -101,9 +137,21 @@ interface BackendProduct {
   categoryId?: string | { _id?: string; name?: string }
   subCategoryId?: string | { _id?: string; name?: string }
   brandId?: string | { _id?: string; name?: string }
+  brand?: string
   category?: string
   categoryName?: string
   productImage?: string[]
+  colorVariants?: Array<{
+    _id?: string
+    colorName?: string
+    colorCode?: string
+    isDefault?: boolean
+    images?: Array<{
+      url?: string
+      isPrimary?: boolean
+      position?: number
+    }>
+  }>
   keywords?: string[]
   status?: string
   isActive?: boolean
@@ -113,6 +161,11 @@ interface BackendProduct {
   lowStockThreshold?: number
   sku?: string
   variants?: BackendVariant[]
+  collectionName?: string
+  isNewArrival?: boolean
+  isTopRated?: boolean
+  isTrending?: boolean
+  isBestSelling?: boolean
   createdAt?: string
   updatedAt?: string
 }
@@ -126,15 +179,25 @@ function mapBackendProductStatus(p: BackendProduct, totalStock: number): Product
   return 'active'
 }
 
+function toText(val: unknown): string {
+  if (typeof val === 'string') return val
+  if (typeof val === 'number') return String(val)
+  if (typeof val === 'object' && val !== null && 'name' in val) {
+    const n = (val as { name?: unknown }).name
+    return typeof n === 'string' ? n : ''
+  }
+  return ''
+}
+
 function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>): Product {
   const catId =
     typeof p.categoryId === 'object' && p.categoryId !== null
       ? p.categoryId._id || ''
       : p.categoryId || ''
   const catName =
-    p.categoryName ||
-    p.category ||
-    (typeof p.categoryId === 'object' && p.categoryId !== null ? p.categoryId.name : undefined) ||
+    toText(p.categoryName) ||
+    toText(p.category) ||
+    (typeof p.categoryId === 'object' && p.categoryId !== null ? toText(p.categoryId.name) : '') ||
     categoryMap?.get(catId) ||
     'Uncategorized'
 
@@ -157,21 +220,62 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
   const price = Number(p.startingPrice ?? variants[0]?.price ?? 0)
   const compareAtPrice = Number(p.mrp ?? p.variants?.[0]?.pricing?.mrp ?? 0) || undefined
 
+  const colorVariants: ProductColorVariant[] = (p.colorVariants ?? []).map((cv, idx) => ({
+    id: cv._id || `${p._id}-cv-${idx}`,
+    colorName: cv.colorName || `Color ${idx + 1}`,
+    colorCode: cv.colorCode || '#000000',
+    isDefault: Boolean(cv.isDefault),
+    images: (cv.images ?? [])
+      .slice()
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      .map((img, imgIdx) => ({
+        url: resolveMediaUrl(img.url),
+        isPrimary: img.isPrimary ?? imgIdx === 0,
+        position: img.position ?? imgIdx + 1,
+      }))
+      .filter((img) => Boolean(img.url)),
+  }))
+
+  const defaultColor = colorVariants.find((c) => c.isDefault) ?? colorVariants[0]
+  const fallbackImages = (p.productImage ?? []).map(resolveMediaUrl).filter(Boolean)
+  const primaryImages =
+    defaultColor && defaultColor.images.length > 0
+      ? defaultColor.images.map((i) => i.url)
+      : fallbackImages
+
+  const brandId =
+    typeof p.brandId === 'object' && p.brandId !== null
+      ? p.brandId._id || ''
+      : p.brandId || ''
+  const brandName =
+    toText(p.brand) ||
+    (typeof p.brandId === 'object' && p.brandId !== null ? toText(p.brandId.name) : '') ||
+    ''
+
   return {
     id: p._id,
-    name: p.name || 'Untitled Product',
-    slug: p.slug || '',
-    sku: p.sku || variants[0]?.sku || p.hsnCode || p._id.slice(-6).toUpperCase(),
+    name: toText(p.name) || 'Untitled Product',
+    slug: toText(p.slug),
+    sku: toText(p.sku) || toText(variants[0]?.sku) || toText(p.hsnCode) || p._id.slice(-6).toUpperCase(),
     categoryId: catId,
     categoryName: catName,
-    description: p.description || '',
+    brandId: brandId || undefined,
+    brandName: brandName || undefined,
+    gender: Array.isArray(p.gender) ? p.gender[0] : p.gender,
+    collectionName: toText(p.collectionName),
+    isNewArrival: p.isNewArrival ?? true,
+    isTopRated: p.isTopRated ?? false,
+    isTrending: p.isTrending ?? false,
+    isBestSelling: p.isBestSelling ?? false,
+    description: toText(p.description),
     price,
     compareAtPrice,
     costPerItem: 0,
     stock: totalStock,
     lowStockThreshold: Number(p.lowStockThreshold ?? 10),
     status: mapBackendProductStatus(p, totalStock),
-    images: (p.productImage ?? []).map(resolveMediaUrl).filter(Boolean),
+    images: primaryImages,
+    colorVariants,
     variants,
     tags: p.keywords ?? [],
     salesCount: 0,
@@ -234,17 +338,30 @@ export const productService = {
 
   async getById(id: string): Promise<Product | undefined> {
     try {
-      const { data } = await apiClient.get<{ success: boolean; product?: BackendProduct }>(
-        `/product/${id}`,
-      )
+      const { data } = await apiClient.get<{
+        success: boolean
+        product?: BackendProduct
+        variants?: BackendVariant[]
+        pricing?: { sellingPrice?: number; mrp?: number }
+      }>(`/product/${id}`, { params: { includeInactive: 'true' } })
       const p = data.product ?? (data as unknown as BackendProduct)
-      return p?._id ? mapBackendProduct(p) : undefined
+      if (!p?._id) return undefined
+      const merged: BackendProduct = {
+        ...p,
+        variants: p.variants?.length ? p.variants : data.variants,
+        startingPrice: p.startingPrice ?? data.pricing?.sellingPrice,
+        mrp: p.mrp ?? data.pricing?.mrp,
+      }
+      return mapBackendProduct(merged)
     } catch {
       return undefined
     }
   },
 
-  async create(payload: CreateProductPayload | LegacyProductCreatePayload): Promise<Product> {
+  async create(
+    payload: CreateProductPayload | LegacyProductCreatePayload,
+    onUploadProgress?: (pct: number) => void,
+  ): Promise<Product> {
     try {
       const formData = new FormData()
       const isLegacy = !('sellingPrice' in payload)
@@ -254,12 +371,30 @@ export const productService = {
       formData.append('categoryId', payload.categoryId)
 
       if (isLegacy) {
-        const brands = await productService.listBrands().catch(() => [])
-        if (brands[0]?.id) {
-          formData.append('brandId', brands[0].id)
+        let resolvedBrandId = payload.brandId
+        if (!resolvedBrandId) {
+          const brands = await productService.listBrands().catch(() => [])
+          resolvedBrandId = brands[0]?.id
         }
-        formData.append('gender', 'Unisex')
-        formData.append('status', payload.status === 'draft' ? 'draft' : 'pending')
+        if (resolvedBrandId) {
+          formData.append('brandId', resolvedBrandId)
+        }
+        formData.append('gender', payload.gender || 'Men')
+        formData.append(
+          'status',
+          payload.status === 'draft'
+            ? 'draft'
+            : payload.status === 'active'
+              ? 'active'
+              : 'pending',
+        )
+        if (payload.collectionName) {
+          formData.append('collectionName', payload.collectionName)
+        }
+        formData.append('isNewArrival', String(payload.isNewArrival ?? true))
+        formData.append('isTopRated', String(payload.isTopRated ?? false))
+        formData.append('isTrending', String(payload.isTrending ?? false))
+        formData.append('isBestSelling', String(payload.isBestSelling ?? false))
         formData.append('sellingPrice', String(payload.price))
         if (payload.compareAtPrice && payload.compareAtPrice > 0) {
           formData.append('mrp', String(payload.compareAtPrice))
@@ -272,15 +407,22 @@ export const productService = {
         if (payload.sku?.trim()) {
           formData.append('sku', payload.sku.trim())
         }
+        if (payload.sizes && payload.sizes.length > 0) {
+          formData.append('sizes', JSON.stringify(payload.sizes))
+        }
         if (payload.tags.length > 0) {
           formData.append('keywords', payload.tags.join(','))
         }
-        payload.images.forEach((img, idx) => {
-          if (img.startsWith('data:')) {
-            const file = dataUrlToFile(img, `product-${idx + 1}.jpg`)
-            if (file) formData.append('productImage', file)
-          }
-        })
+        if (payload.colorVariants && payload.colorVariants.length > 0) {
+          appendColorVariantsToFormData(formData, payload.colorVariants)
+        } else {
+          payload.images.forEach((img, idx) => {
+            if (img.startsWith('data:')) {
+              const file = dataUrlToFile(img, `product-${idx + 1}.jpg`)
+              if (file) formData.append('productImage', file)
+            }
+          })
+        }
       } else {
         formData.append('brandId', payload.brandId)
         if (payload.subCategoryId) {
@@ -306,6 +448,9 @@ export const productService = {
         if (payload.sku?.trim()) {
           formData.append('sku', payload.sku.trim())
         }
+        if (payload.sizes && payload.sizes.length > 0) {
+          formData.append('sizes', JSON.stringify(payload.sizes))
+        }
         for (const file of payload.files) {
           formData.append('productImage', file)
         }
@@ -317,6 +462,11 @@ export const productService = {
         product: BackendProduct
       }>('/product/products', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (evt) => {
+          if (onUploadProgress && evt.total) {
+            onUploadProgress(Math.round((evt.loaded * 100) / evt.total))
+          }
+        },
       })
       return mapBackendProduct(data.product)
     } catch (error) {
@@ -324,16 +474,43 @@ export const productService = {
     }
   },
 
-  async update(id: string, payload: Partial<Product>): Promise<Product> {
+  async update(
+    id: string,
+    payload: Partial<Product>,
+    onUploadProgress?: (pct: number) => void,
+  ): Promise<Product> {
     try {
-      const body: Record<string, unknown> = {}
-      if (payload.name !== undefined) body.name = payload.name
-      if (payload.description !== undefined) body.description = payload.description
-      if (payload.tags !== undefined) body.keywords = payload.tags.join(',')
+      const formData = new FormData()
+      if (payload.name !== undefined) formData.append('name', payload.name)
+      if (payload.description !== undefined) formData.append('description', payload.description)
+      if (payload.brandId !== undefined) formData.append('brandId', payload.brandId)
+      if (payload.categoryId !== undefined) formData.append('categoryId', payload.categoryId)
+      if (payload.gender !== undefined) formData.append('gender', payload.gender)
+      if (payload.collectionName !== undefined) formData.append('collectionName', payload.collectionName)
+      if (payload.isNewArrival !== undefined) formData.append('isNewArrival', String(payload.isNewArrival))
+      if (payload.isTopRated !== undefined) formData.append('isTopRated', String(payload.isTopRated))
+      if (payload.isTrending !== undefined) formData.append('isTrending', String(payload.isTrending))
+      if (payload.isBestSelling !== undefined) formData.append('isBestSelling', String(payload.isBestSelling))
+      if (payload.status !== undefined) formData.append('status', payload.status)
+      if (payload.lowStockThreshold !== undefined) {
+        formData.append('lowStockThreshold', String(payload.lowStockThreshold))
+      }
+      if (payload.tags !== undefined) formData.append('keywords', payload.tags.join(','))
+      if (payload.colorVariants !== undefined) {
+        appendColorVariantsToFormData(formData, payload.colorVariants)
+      }
 
       const { data } = await apiClient.put<{ success: boolean; product: BackendProduct }>(
         `/product/products/${id}`,
-        body,
+        formData,
+        {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          onUploadProgress: (evt) => {
+            if (onUploadProgress && evt.total) {
+              onUploadProgress(Math.round((evt.loaded * 100) / evt.total))
+            }
+          },
+        },
       )
       return mapBackendProduct(data.product)
     } catch (error) {
@@ -349,16 +526,17 @@ export const productService = {
     }
   },
 
+  async updateStatus(id: string, status: ProductStatus): Promise<void> {
+    const backendStatus =
+      status === 'active' ? 'approved' : status === 'archived' ? 'rejected' : 'draft'
+    await apiClient.put(`/product/admin/products/${id}`, {
+      status: backendStatus,
+      isActive: status !== 'archived',
+    })
+  },
+
   async bulkUpdateStatus(ids: string[], status: ProductStatus): Promise<void> {
-    const backendStatus = status === 'active' ? 'approved' : status === 'archived' ? 'rejected' : 'pending'
-    await Promise.all(
-      ids.map((id) =>
-        apiClient.put(`/product/admin/products/${id}`, {
-          status: backendStatus,
-          isActive: status === 'active',
-        }),
-      ),
-    )
+    await Promise.all(ids.map((id) => this.updateStatus(id, status)))
   },
 
   async bulkDelete(ids: string[]): Promise<void> {
@@ -385,6 +563,30 @@ export const productService = {
       productCount: 0,
       status: cat.isActive === false ? 'hidden' : 'active',
     }))
+  },
+
+  async createBrand(payload: {
+    name: string
+    tagline?: string
+    brandType?: 'own' | 'reseller'
+  }): Promise<BrandOption> {
+    try {
+      const { data } = await apiClient.post<{
+        success: boolean
+        brand: { _id: string; name: string }
+      }>('/brand/quick', payload)
+      return { id: data.brand._id, name: data.brand.name }
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to create brand'))
+    }
+  },
+
+  async deleteBrand(id: string): Promise<void> {
+    try {
+      await apiClient.delete(`/brand/${id}`)
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to delete brand'))
+    }
   },
 
   async listSubCategories(categoryId: string): Promise<SubCategoryOption[]> {
@@ -416,24 +618,33 @@ export const productService = {
   async createCategory(
     payload: Omit<ProductCategory, 'id' | 'productCount'>,
   ): Promise<ProductCategory> {
-    const { data } = await apiClient.post<{
-      success: boolean
-      category: { _id: string; name: string; slug?: string; description?: string; isActive?: boolean }
-    }>('/category', {
-      name: payload.name,
-      description: payload.description,
-    })
-    return {
-      id: data.category._id,
-      name: data.category.name,
-      slug: data.category.slug || '',
-      description: data.category.description || '',
-      productCount: 0,
-      status: data.category.isActive === false ? 'hidden' : 'active',
+    try {
+      const { data } = await apiClient.post<{
+        success: boolean
+        category: { _id: string; name: string; slug?: string; description?: string; isActive?: boolean }
+      }>('/category/quick', {
+        name: payload.name,
+        description: payload.description,
+        status: payload.status,
+      })
+      return {
+        id: data.category._id,
+        name: data.category.name,
+        slug: data.category.slug || '',
+        description: data.category.description || '',
+        productCount: 0,
+        status: data.category.isActive === false ? 'hidden' : 'active',
+      }
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to create category'))
     }
   },
 
   async deleteCategory(id: string): Promise<void> {
-    await apiClient.delete(`/category/${id}`)
+    try {
+      await apiClient.delete(`/category/${id}`)
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to delete category'))
+    }
   },
 }

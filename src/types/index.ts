@@ -39,6 +39,22 @@ export interface AuthSession {
 /* ---------------- Products ---------------- */
 export type ProductStatus = 'active' | 'draft' | 'archived' | 'out_of_stock'
 
+export interface ColorVariantImage {
+  url: string
+  isPrimary: boolean
+  position: number
+  file?: File
+  uploadKey?: string
+}
+
+export interface ProductColorVariant {
+  id: string
+  colorName: string
+  colorCode: string
+  isDefault: boolean
+  images: ColorVariantImage[]
+}
+
 export interface ProductVariant {
   id: string
   name: string
@@ -65,6 +81,14 @@ export interface Product {
   sku: string
   categoryId: string
   categoryName: string
+  brandId?: string
+  brandName?: string
+  gender?: string
+  collectionName?: string
+  isNewArrival?: boolean
+  isTopRated?: boolean
+  isTrending?: boolean
+  isBestSelling?: boolean
   description: string
   price: number
   compareAtPrice?: number
@@ -74,6 +98,8 @@ export interface Product {
   lowStockThreshold: number
   status: ProductStatus
   images: string[]
+  colorVariants?: ProductColorVariant[]
+  sizes?: string[]
   variants: ProductVariant[]
   tags: string[]
   salesCount: number

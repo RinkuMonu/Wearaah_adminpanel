@@ -41,7 +41,9 @@ export function formatCompactNumber(value: number): string {
 }
 
 export function formatDate(isoDate: string): string {
+  if (!isoDate) return '—'
   const date = new Date(isoDate)
+  if (Number.isNaN(date.getTime())) return '—'
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
@@ -50,7 +52,9 @@ export function formatDate(isoDate: string): string {
 }
 
 export function formatDateTime(isoDate: string): string {
+  if (!isoDate) return '—'
   const date = new Date(isoDate)
+  if (Number.isNaN(date.getTime())) return '—'
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
