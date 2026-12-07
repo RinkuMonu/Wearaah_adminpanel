@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { apiClient } from '@/services/apiClient'
+import { API_BASE_URL, apiClient } from '@/services/apiClient'
 import type {
   CollectionSeason,
   PaginatedResponse,
@@ -10,9 +10,7 @@ import type {
   ProductStatus,
 } from '@/types'
 
-const BACKEND_ORIGIN = (
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5001/api'
-).replace(/\/api\/?$/, '')
+const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '')
 
 export function resolveMediaUrl(path?: string): string {
   if (!path) return ''

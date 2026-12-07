@@ -1,11 +1,29 @@
 import axios from 'axios'
 
+const LIVE_API_BASE_URL = 'https://api.wearaah.com/api'
+const LOCAL_API_BASE_URL = 'http://localhost:5001/api'
+
+function resolveApiBaseUrl(): string {
+  const envUrl = import.meta.env.VITE_API_BASE_URL?.trim()
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname
+    const isLocalHost = host === 'localhost' || host === '127.0.0.1'
+    if (!isLocalHost) {
+      return envUrl && !envUrl.includes('localhost') && !envUrl.includes('127.0.0.1')
+        ? envUrl
+        : LIVE_API_BASE_URL
+    }
+  }
+  return envUrl || (import.meta.env.PROD ? LIVE_API_BASE_URL : LOCAL_API_BASE_URL)
+}
+
+export const API_BASE_URL = resolveApiBaseUrl()
+
 /**
- * Pre-configured Axios client ready for Spring Boot REST API integration.
- * Replace mock service implementations in `src/services/*` with calls to `apiClient`.
+ * Pre-configured Axios client for Wearaah Backend REST API.
  */
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5001/api',
+  baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
