@@ -63,6 +63,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   new: 'Add Product',
   edit: 'Edit Product',
   categories: 'Categories',
+  collections: 'Collections',
   orders: 'Orders',
   customers: 'Customers',
   reviews: 'Reviews & Ratings',

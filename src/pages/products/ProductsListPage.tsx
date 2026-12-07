@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, Edit3, Eye, FolderTree, Plus, Trash2 } from 'lucide-react'
+import { CheckCircle2, Edit3, Eye, FolderTree, Layers, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -278,6 +278,13 @@ export function ProductsListPage() {
             onClick={() => navigate('/products/categories')}
           >
             Categories
+          </Button>
+          <Button
+            variant="outline"
+            leftIcon={<Layers className="h-4 w-4" />}
+            onClick={() => navigate('/products/collections')}
+          >
+            Collections
           </Button>
           <Button
             variant="primary"

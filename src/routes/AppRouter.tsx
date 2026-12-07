@@ -16,6 +16,7 @@ import { OrderDetailPage } from '@/pages/orders/OrderDetailPage'
 import { OrdersListPage } from '@/pages/orders/OrdersListPage'
 import { PaymentsPage } from '@/pages/payments/PaymentsPage'
 import { CategoriesPage } from '@/pages/products/CategoriesPage'
+import { CollectionsPage } from '@/pages/products/CollectionsPage'
 import { ProductDetailPage } from '@/pages/products/ProductDetailPage'
 import { ProductFormPage } from '@/pages/products/ProductFormPage'
 import { ProductsListPage } from '@/pages/products/ProductsListPage'
@@ -59,6 +60,7 @@ export function AppRouter() {
         <Route path="products" element={<ProductsListPage />} />
         <Route path="products/new" element={<ProductFormPage />} />
         <Route path="products/categories" element={<CategoriesPage />} />
+        <Route path="products/collections" element={<CollectionsPage />} />
         <Route path="products/:id" element={<ProductDetailPage />} />
         <Route path="products/:id/edit" element={<ProductFormPage />} />
 

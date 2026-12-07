@@ -70,6 +70,22 @@ export interface ProductCategory {
   name: string
   slug: string
   description: string
+  imageUrl?: string
+  showOnHome?: boolean
+  productCount: number
+  status: 'active' | 'hidden'
+}
+
+export type CollectionSeason = 'summer' | 'winter' | 'all'
+
+export interface ProductCollection {
+  id: string
+  name: string
+  slug: string
+  description: string
+  season: CollectionSeason
+  imageUrl?: string
+  showOnHome?: boolean
   productCount: number
   status: 'active' | 'hidden'
 }
@@ -84,6 +100,7 @@ export interface Product {
   brandId?: string
   brandName?: string
   gender?: string
+  collectionId?: string
   collectionName?: string
   isNewArrival?: boolean
   isTopRated?: boolean

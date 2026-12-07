@@ -1,9 +1,11 @@
 import axios from 'axios'
 import { apiClient } from '@/services/apiClient'
 import type {
+  CollectionSeason,
   PaginatedResponse,
   Product,
   ProductCategory,
+  ProductCollection,
   ProductColorVariant,
   ProductStatus,
 } from '@/types'
@@ -161,6 +163,7 @@ interface BackendProduct {
   lowStockThreshold?: number
   sku?: string
   variants?: BackendVariant[]
+  collectionId?: string | { _id: string; name?: string }
   collectionName?: string
   isNewArrival?: boolean
   isTopRated?: boolean
@@ -262,6 +265,10 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
     brandId: brandId || undefined,
     brandName: brandName || undefined,
     gender: Array.isArray(p.gender) ? p.gender[0] : p.gender,
+    collectionId:
+      typeof p.collectionId === 'object' && p.collectionId
+        ? p.collectionId._id
+        : toText(p.collectionId) || undefined,
     collectionName: toText(p.collectionName),
     isNewArrival: p.isNewArrival ?? true,
     isTopRated: p.isTopRated ?? false,
@@ -388,6 +395,9 @@ export const productService = {
               ? 'active'
               : 'pending',
         )
+        if (payload.collectionId) {
+          formData.append('collectionId', payload.collectionId)
+        }
         if (payload.collectionName) {
           formData.append('collectionName', payload.collectionName)
         }
@@ -486,6 +496,7 @@ export const productService = {
       if (payload.brandId !== undefined) formData.append('brandId', payload.brandId)
       if (payload.categoryId !== undefined) formData.append('categoryId', payload.categoryId)
       if (payload.gender !== undefined) formData.append('gender', payload.gender)
+      if (payload.collectionId !== undefined) formData.append('collectionId', payload.collectionId)
       if (payload.collectionName !== undefined) formData.append('collectionName', payload.collectionName)
       if (payload.isNewArrival !== undefined) formData.append('isNewArrival', String(payload.isNewArrival))
       if (payload.isTopRated !== undefined) formData.append('isTopRated', String(payload.isTopRated))
@@ -551,6 +562,8 @@ export const productService = {
         name: string
         slug?: string
         description?: string
+        smallimage?: string
+        showOnHome?: boolean
         isActive?: boolean
       }>
     }>('/category', { params: { limit: 100 } })
@@ -560,6 +573,8 @@ export const productService = {
       name: cat.name,
       slug: cat.slug || '',
       description: cat.description || '',
+      imageUrl: cat.smallimage ? resolveMediaUrl(cat.smallimage) : undefined,
+      showOnHome: cat.showOnHome ?? true,
       productCount: 0,
       status: cat.isActive === false ? 'hidden' : 'active',
     }))
@@ -616,22 +631,39 @@ export const productService = {
   },
 
   async createCategory(
-    payload: Omit<ProductCategory, 'id' | 'productCount'>,
+    payload: Omit<ProductCategory, 'id' | 'productCount'> & { imageFile?: File | null },
   ): Promise<ProductCategory> {
     try {
+      const formData = new FormData()
+      formData.append('name', payload.name)
+      formData.append('description', payload.description || payload.name)
+      formData.append('status', payload.status)
+      formData.append('showOnHome', String(payload.showOnHome ?? true))
+      if (payload.imageFile) {
+        formData.append('smallimage', payload.imageFile)
+      }
+
       const { data } = await apiClient.post<{
         success: boolean
-        category: { _id: string; name: string; slug?: string; description?: string; isActive?: boolean }
-      }>('/category/quick', {
-        name: payload.name,
-        description: payload.description,
-        status: payload.status,
+        category: {
+          _id: string
+          name: string
+          slug?: string
+          description?: string
+          smallimage?: string
+          showOnHome?: boolean
+          isActive?: boolean
+        }
+      }>('/category/quick', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
       })
       return {
         id: data.category._id,
         name: data.category.name,
         slug: data.category.slug || '',
         description: data.category.description || '',
+        imageUrl: data.category.smallimage ? resolveMediaUrl(data.category.smallimage) : undefined,
+        showOnHome: data.category.showOnHome ?? true,
         productCount: 0,
         status: data.category.isActive === false ? 'hidden' : 'active',
       }
@@ -640,11 +672,186 @@ export const productService = {
     }
   },
 
+  async updateCategory(
+    id: string,
+    payload: Partial<Omit<ProductCategory, 'id' | 'productCount'>> & { imageFile?: File | null },
+  ): Promise<ProductCategory> {
+    try {
+      const formData = new FormData()
+      if (payload.name !== undefined) formData.append('name', payload.name)
+      if (payload.description !== undefined) formData.append('description', payload.description)
+      if (payload.status !== undefined) formData.append('isActive', String(payload.status === 'active'))
+      if (payload.showOnHome !== undefined) formData.append('showOnHome', String(payload.showOnHome))
+      if (payload.imageFile) {
+        formData.append('smallimage', payload.imageFile)
+      }
+
+      const { data } = await apiClient.put<{
+        success: boolean
+        category: {
+          _id: string
+          name: string
+          slug?: string
+          description?: string
+          smallimage?: string
+          showOnHome?: boolean
+          isActive?: boolean
+        }
+      }>(`/category/${id}`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      return {
+        id: data.category._id,
+        name: data.category.name,
+        slug: data.category.slug || '',
+        description: data.category.description || '',
+        imageUrl: data.category.smallimage ? resolveMediaUrl(data.category.smallimage) : undefined,
+        showOnHome: data.category.showOnHome ?? true,
+        productCount: 0,
+        status: data.category.isActive === false ? 'hidden' : 'active',
+      }
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to update category'))
+    }
+  },
+
   async deleteCategory(id: string): Promise<void> {
     try {
       await apiClient.delete(`/category/${id}`)
     } catch (error) {
       throw new Error(extractError(error, 'Failed to delete category'))
+    }
+  },
+
+  async listCollections(): Promise<ProductCollection[]> {
+    const { data } = await apiClient.get<{
+      success: boolean
+      collections?: Array<{
+        _id: string
+        name: string
+        slug?: string
+        description?: string
+        season?: CollectionSeason
+        image?: string
+        showOnHome?: boolean
+        productCount?: number
+        isActive?: boolean
+      }>
+    }>('/collection', { params: { limit: 100 } })
+
+    return (data.collections ?? []).map((col) => ({
+      id: col._id,
+      name: col.name,
+      slug: col.slug || '',
+      description: col.description || '',
+      season: col.season || 'all',
+      imageUrl: col.image ? resolveMediaUrl(col.image) : undefined,
+      showOnHome: col.showOnHome ?? true,
+      productCount: col.productCount ?? 0,
+      status: col.isActive === false ? 'hidden' : 'active',
+    }))
+  },
+
+  async createCollection(
+    payload: Omit<ProductCollection, 'id' | 'productCount'> & { imageFile?: File | null },
+  ): Promise<ProductCollection> {
+    try {
+      const formData = new FormData()
+      formData.append('name', payload.name)
+      formData.append('description', payload.description || payload.name)
+      formData.append('season', payload.season || 'all')
+      formData.append('status', payload.status)
+      formData.append('showOnHome', String(payload.showOnHome ?? true))
+      if (payload.imageFile) {
+        formData.append('image', payload.imageFile)
+      }
+
+      const { data } = await apiClient.post<{
+        success: boolean
+        collection: {
+          _id: string
+          name: string
+          slug?: string
+          description?: string
+          season?: CollectionSeason
+          image?: string
+          showOnHome?: boolean
+          isActive?: boolean
+        }
+      }>('/collection', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+
+      return {
+        id: data.collection._id,
+        name: data.collection.name,
+        slug: data.collection.slug || '',
+        description: data.collection.description || '',
+        season: data.collection.season || 'all',
+        imageUrl: data.collection.image ? resolveMediaUrl(data.collection.image) : undefined,
+        showOnHome: data.collection.showOnHome ?? true,
+        productCount: 0,
+        status: data.collection.isActive === false ? 'hidden' : 'active',
+      }
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to create collection'))
+    }
+  },
+
+  async updateCollection(
+    id: string,
+    payload: Partial<Omit<ProductCollection, 'id' | 'productCount'>> & { imageFile?: File | null },
+  ): Promise<ProductCollection> {
+    try {
+      const formData = new FormData()
+      if (payload.name !== undefined) formData.append('name', payload.name)
+      if (payload.description !== undefined) formData.append('description', payload.description)
+      if (payload.season !== undefined) formData.append('season', payload.season)
+      if (payload.status !== undefined) formData.append('status', payload.status)
+      if (payload.showOnHome !== undefined) {
+        formData.append('showOnHome', String(payload.showOnHome))
+      }
+      if (payload.imageFile) {
+        formData.append('image', payload.imageFile)
+      }
+
+      const { data } = await apiClient.put<{
+        success: boolean
+        collection: {
+          _id: string
+          name: string
+          slug?: string
+          description?: string
+          season?: CollectionSeason
+          image?: string
+          showOnHome?: boolean
+          isActive?: boolean
+        }
+      }>(`/collection/${id}`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+
+      return {
+        id: data.collection._id,
+        name: data.collection.name,
+        slug: data.collection.slug || '',
+        description: data.collection.description || '',
+        season: data.collection.season || 'all',
+        imageUrl: data.collection.image ? resolveMediaUrl(data.collection.image) : undefined,
+        showOnHome: data.collection.showOnHome ?? true,
+        productCount: 0,
+        status: data.collection.isActive === false ? 'hidden' : 'active',
+      }
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to update collection'))
+    }
+  },
+
+  async deleteCollection(id: string): Promise<void> {
+    try {
+      await apiClient.delete(`/collection/${id}`)
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to delete collection'))
     }
   },
 }

@@ -24,7 +24,7 @@ import {
 } from '@/components/products/ColorVariantsManager'
 import { productService } from '@/services/productService'
 import { useToastStore } from '@/store/useToastStore'
-import type { ProductColorVariant, ProductStatus, ProductVariant } from '@/types'
+import type { CollectionSeason, ProductColorVariant, ProductStatus, ProductVariant } from '@/types'
 import { CURRENCY_SYMBOL } from '@/utils/format'
 
 const productSchema = z.object({
@@ -32,6 +32,7 @@ const productSchema = z.object({
   sku: z.string().min(3, 'SKU is required'),
   brandId: z.string().min(1, 'Select a brand'),
   categoryId: z.string().min(1, 'Select a category'),
+  collectionId: z.string().optional(),
   isNewArrival: z.boolean().optional(),
   isTopRated: z.boolean().optional(),
   isTrending: z.boolean().optional(),
@@ -124,7 +125,16 @@ export function ProductFormPage() {
   const [categoryModalOpen, setCategoryModalOpen] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState('')
   const [newCategoryDesc, setNewCategoryDesc] = useState('')
+  const [newCategoryImageFile, setNewCategoryImageFile] = useState<File | null>(null)
+  const [newCategoryImagePreview, setNewCategoryImagePreview] = useState('')
   const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<{ id: string; name: string } | null>(null)
+  const [collectionModalOpen, setCollectionModalOpen] = useState(false)
+  const [newCollectionName, setNewCollectionName] = useState('')
+  const [newCollectionDesc, setNewCollectionDesc] = useState('')
+  const [newCollectionSeason, setNewCollectionSeason] = useState<CollectionSeason>('summer')
+  const [newCollectionImageFile, setNewCollectionImageFile] = useState<File | null>(null)
+  const [newCollectionImagePreview, setNewCollectionImagePreview] = useState('')
+  const [deleteCollectionTarget, setDeleteCollectionTarget] = useState<{ id: string; name: string } | null>(null)
   const [skuManuallyEdited, setSkuManuallyEdited] = useState(false)
   const [discountType, setDiscountType] = useState<'fixed' | 'percentage'>('fixed')
   const [discountPercent, setDiscountPercent] = useState<number>(0)
@@ -139,6 +149,11 @@ export function ProductFormPage() {
   const { data: brands = [] } = useQuery({
     queryKey: ['brands'],
     queryFn: () => productService.listBrands(),
+  })
+
+  const { data: collections = [] } = useQuery({
+    queryKey: ['collections'],
+    queryFn: () => productService.listCollections(),
   })
 
   const { data: existingProduct } = useQuery({
@@ -161,6 +176,7 @@ export function ProductFormPage() {
       sku: '',
       brandId: '',
       categoryId: '',
+      collectionId: '',
       isNewArrival: true,
       isTopRated: false,
       isTrending: false,
@@ -178,6 +194,7 @@ export function ProductFormPage() {
 
   const selectedCategoryId = watch('categoryId')
   const selectedBrandId = watch('brandId')
+  const selectedCollectionId = watch('collectionId')
   const watchedName = watch('name')
   const watchedPrice = watch('price')
   const watchedCompareAtPrice = watch('compareAtPrice')
@@ -220,6 +237,10 @@ export function ProductFormPage() {
         sku: existingProduct.sku,
         brandId: existingProduct.brandId || brands[0]?.id || '',
         categoryId: existingProduct.categoryId,
+        collectionId:
+          existingProduct.collectionId ||
+          collections.find((c) => c.name === existingProduct.collectionName)?.id ||
+          '',
         isNewArrival: existingProduct.isNewArrival ?? true,
         isTopRated: existingProduct.isTopRated ?? false,
         isTrending: existingProduct.isTrending ?? false,
@@ -272,6 +293,7 @@ export function ProductFormPage() {
 
       const defaultColor = colorVariants.find((c) => c.isDefault) ?? colorVariants[0]
       const cat = categories.find((c) => c.id === values.categoryId)
+      const col = collections.find((c) => c.id === values.collectionId)
       const payload = {
         name: values.name,
         slug: values.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
@@ -279,6 +301,8 @@ export function ProductFormPage() {
         brandId: values.brandId,
         categoryId: values.categoryId,
         categoryName: cat?.name ?? 'Essentials',
+        collectionId: col?.id || undefined,
+        collectionName: col?.name || '',
         isNewArrival: Boolean(values.isNewArrival),
         isTopRated: Boolean(values.isTopRated),
         isTrending: Boolean(values.isTrending),
@@ -371,6 +395,8 @@ export function ProductFormPage() {
         slug: newCategoryName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         description: newCategoryDesc.trim() || newCategoryName.trim(),
         status: 'active',
+        showOnHome: true,
+        imageFile: newCategoryImageFile,
       }),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['categories'] })
@@ -379,6 +405,8 @@ export function ProductFormPage() {
       setCategoryModalOpen(false)
       setNewCategoryName('')
       setNewCategoryDesc('')
+      setNewCategoryImageFile(null)
+      setNewCategoryImagePreview('')
     },
     onError: (err) => {
       addToast({
@@ -400,6 +428,52 @@ export function ProductFormPage() {
       addToast({
         variant: 'error',
         title: err instanceof Error ? err.message : 'Failed to delete category',
+      })
+    },
+  })
+
+  const createCollectionMutation = useMutation({
+    mutationFn: () =>
+      productService.createCollection({
+        name: newCollectionName.trim(),
+        slug: newCollectionName.trim().toLowerCase().replace(/\s+/g, '-'),
+        description: newCollectionDesc.trim() || `${newCollectionName.trim()} collection`,
+        season: newCollectionSeason,
+        status: 'active',
+        showOnHome: true,
+        imageFile: newCollectionImageFile,
+      }),
+    onSuccess: (created) => {
+      queryClient.invalidateQueries({ queryKey: ['collections'] })
+      setValue('collectionId', created.id)
+      addToast({ variant: 'success', title: `Collection "${created.name}" added` })
+      setCollectionModalOpen(false)
+      setNewCollectionName('')
+      setNewCollectionDesc('')
+      setNewCollectionSeason('summer')
+      setNewCollectionImageFile(null)
+      setNewCollectionImagePreview('')
+    },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to create collection',
+      })
+    },
+  })
+
+  const deleteCollectionMutation = useMutation({
+    mutationFn: (colId: string) => productService.deleteCollection(colId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['collections'] })
+      setValue('collectionId', '')
+      addToast({ variant: 'success', title: 'Collection deleted' })
+      setDeleteCollectionTarget(null)
+    },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to delete collection',
       })
     },
   })
@@ -682,6 +756,48 @@ export function ProductFormPage() {
                     {errors.categoryId.message}
                   </p>
                 )}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    Collection
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCollectionModalOpen(true)}
+                    className="text-xs font-medium text-brand-600 hover:underline dark:text-brand-400 cursor-pointer"
+                  >
+                    + Add Collection
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    {...register('collectionId')}
+                    className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
+                  >
+                    <option value="">None (No collection)</option>
+                    {collections.map((col) => (
+                      <option key={col.id} value={col.id}>
+                        {col.name}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedCollectionId && (
+                    <button
+                      type="button"
+                      title="Delete selected collection"
+                      aria-label="Delete selected collection"
+                      onClick={() => {
+                        const found = collections.find((c) => c.id === selectedCollectionId)
+                        if (found) setDeleteCollectionTarget({ id: found.id, name: found.name })
+                      }}
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-800 dark:hover:bg-rose-500/10 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-2 pt-1">
@@ -1048,10 +1164,10 @@ export function ProductFormPage() {
               variant="primary"
               isLoading={createCategoryMutation.isPending}
               onClick={() => {
-                if (newCategoryName.trim().length < 2) {
+                if (!newCategoryName.trim()) {
                   addToast({
                     variant: 'error',
-                    title: 'Category name must be at least 2 characters',
+                    title: 'Category name is required',
                   })
                   return
                 }
@@ -1064,6 +1180,38 @@ export function ProductFormPage() {
         }
       >
         <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <label className="relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-slate-300 bg-slate-50 text-[10px] font-medium text-slate-500 hover:border-brand-500 dark:border-slate-700 dark:bg-slate-900">
+              {newCategoryImagePreview ? (
+                <img
+                  src={newCategoryImagePreview}
+                  alt="Category preview"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span>+ Image</span>
+              )}
+              <input
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.currentTarget.value = ''
+                  if (!file) return
+                  setNewCategoryImageFile(file)
+                  const reader = new FileReader()
+                  reader.onload = () => {
+                    if (typeof reader.result === 'string') setNewCategoryImagePreview(reader.result)
+                  }
+                  reader.readAsDataURL(file)
+                }}
+                className="hidden"
+              />
+            </label>
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              Upload circular category image for the website homepage.
+            </div>
+          </div>
           <InputField
             label="Category Name"
             required
@@ -1100,6 +1248,103 @@ export function ProductFormPage() {
         title="Delete Category"
         message={`Are you sure you want to delete category "${deleteCategoryTarget?.name}"?`}
         confirmLabel="Delete Category"
+      />
+
+      <Modal
+        open={collectionModalOpen}
+        onClose={() => setCollectionModalOpen(false)}
+        title="Add New Collection"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setCollectionModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              isLoading={createCollectionMutation.isPending}
+              disabled={!newCollectionName.trim()}
+              onClick={() => {
+                if (!newCollectionName.trim()) {
+                  addToast({ variant: 'error', title: 'Collection name is required' })
+                  return
+                }
+                createCollectionMutation.mutate()
+              }}
+            >
+              Add Collection
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <label className="relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-slate-300 bg-slate-50 text-[10px] font-medium text-slate-500 hover:border-brand-500 dark:border-slate-700 dark:bg-slate-900">
+              {newCollectionImagePreview ? (
+                <img
+                  src={newCollectionImagePreview}
+                  alt="Collection preview"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span>+ Image</span>
+              )}
+              <input
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.currentTarget.value = ''
+                  if (!file) return
+                  setNewCollectionImageFile(file)
+                  const reader = new FileReader()
+                  reader.onload = () => {
+                    if (typeof reader.result === 'string') setNewCollectionImagePreview(reader.result)
+                  }
+                  reader.readAsDataURL(file)
+                }}
+                className="hidden"
+              />
+            </label>
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              Upload collection image for the website storefront.
+            </div>
+          </div>
+          <InputField
+            label="Collection Name"
+            required
+            value={newCollectionName}
+            onChange={(e) => setNewCollectionName(e.target.value)}
+            placeholder="e.g. Summer Collection, Winter Collection"
+          />
+          <SelectField
+            label="Season"
+            value={newCollectionSeason}
+            onChange={(e) => setNewCollectionSeason(e.target.value as CollectionSeason)}
+            options={[
+              { label: 'Summer', value: 'summer' },
+              { label: 'Winter', value: 'winter' },
+              { label: 'All Seasons', value: 'all' },
+            ]}
+          />
+          <TextareaField
+            label="Description"
+            value={newCollectionDesc}
+            onChange={(e) => setNewCollectionDesc(e.target.value)}
+            placeholder="Short description for storefront collection..."
+          />
+        </div>
+      </Modal>
+
+      <ConfirmModal
+        open={Boolean(deleteCollectionTarget)}
+        onClose={() => setDeleteCollectionTarget(null)}
+        onConfirm={() =>
+          deleteCollectionTarget && deleteCollectionMutation.mutate(deleteCollectionTarget.id)
+        }
+        isLoading={deleteCollectionMutation.isPending}
+        title="Delete Collection"
+        message={`Are you sure you want to delete collection "${deleteCollectionTarget?.name}"?`}
+        confirmLabel="Delete Collection"
       />
     </div>
   )
