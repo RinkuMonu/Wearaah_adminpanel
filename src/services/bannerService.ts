@@ -18,10 +18,14 @@ interface BackendBanner {
   _id: string
   bannerName?: string
   description?: string
+  heading?: string
+  subheading?: string
+  hideOverlayContent?: boolean
   deviceType?: 'mobile' | 'desktop' | 'both'
   images?: string | string[]
   position?: string
   ctaText?: string
+  ctaLink?: string
   redirectType?: string
   displayOrder?: number
   startDate?: string
@@ -66,11 +70,11 @@ function mapBanner(b: BackendBanner): StorefrontBanner {
     bannerType,
     desktopImage: imgUrl,
     mobileImage: imgUrl,
-    heading: b.bannerName || '',
-    subheading: b.description || '',
+    heading: b.heading || b.bannerName || '',
+    subheading: b.subheading || b.description || '',
     ctaText: b.ctaText || 'Shop Now',
-    ctaLink: '',
-    hideOverlayContent: false,
+    ctaLink: b.ctaLink || '',
+    hideOverlayContent: Boolean(b.hideOverlayContent),
     placement,
     displayOrder: b.displayOrder ?? 0,
     startDate,
@@ -99,8 +103,8 @@ function dataUrlToFile(dataUrl: string, filename: string): File | null {
 export const bannerService = {
   async list(): Promise<StorefrontBanner[]> {
     const { data } = await apiClient.get<{ success: boolean; banners?: BackendBanner[] }>(
-      '/banner',
-      { params: { includeInactive: 'true' } },
+      '/banner/admin/all',
+      { params: { limit: 100 } },
     )
     return (data.banners ?? []).map(mapBanner).sort((a, b) => a.displayOrder - b.displayOrder)
   },
@@ -125,12 +129,17 @@ export const bannerService = {
     const formData = new FormData()
     formData.append('bannerName', payload.title)
     if (payload.description) formData.append('description', payload.description)
+    if (payload.heading) formData.append('heading', payload.heading)
+    if (payload.subheading) formData.append('subheading', payload.subheading)
+    formData.append('hideOverlayContent', String(Boolean(payload.hideOverlayContent)))
     formData.append('position', PLACEMENT_TO_POSITION[payload.placement] ?? 'homepage-top')
-    formData.append('category', categoryId)
+    if (categoryId) formData.append('category', categoryId)
     if (payload.ctaText) formData.append('ctaText', payload.ctaText)
+    if (payload.ctaLink) formData.append('ctaLink', payload.ctaLink)
     formData.append('displayOrder', String(payload.displayOrder ?? 0))
     if (payload.startDate) formData.append('startDate', payload.startDate)
     if (payload.endDate) formData.append('endDate', payload.endDate)
+    formData.append('isActive', String(payload.enabled ?? true))
 
     const img = payload.desktopImage || payload.mobileImage
     if (img.startsWith('data:')) {
@@ -152,21 +161,36 @@ export const bannerService = {
     id: string,
     payload: Partial<Omit<StorefrontBanner, 'id'>>,
   ): Promise<StorefrontBanner> {
-    const body: Record<string, unknown> = {}
-    if (payload.title !== undefined) body.bannerName = payload.title
-    if (payload.description !== undefined) body.description = payload.description
-    if (payload.placement !== undefined) {
-      body.position = PLACEMENT_TO_POSITION[payload.placement] ?? 'homepage-top'
+    const formData = new FormData()
+    if (payload.title !== undefined) formData.append('bannerName', payload.title)
+    if (payload.description !== undefined) formData.append('description', payload.description)
+    if (payload.heading !== undefined) formData.append('heading', payload.heading)
+    if (payload.subheading !== undefined) formData.append('subheading', payload.subheading)
+    if (payload.hideOverlayContent !== undefined) {
+      formData.append('hideOverlayContent', String(Boolean(payload.hideOverlayContent)))
     }
-    if (payload.ctaText !== undefined) body.ctaText = payload.ctaText
-    if (payload.displayOrder !== undefined) body.displayOrder = payload.displayOrder
-    if (payload.startDate !== undefined) body.startDate = payload.startDate
-    if (payload.endDate !== undefined) body.endDate = payload.endDate
-    if (payload.enabled !== undefined) body.isActive = payload.enabled
+    if (payload.placement !== undefined) {
+      formData.append('position', PLACEMENT_TO_POSITION[payload.placement] ?? 'homepage-top')
+    }
+    if (payload.ctaText !== undefined) formData.append('ctaText', payload.ctaText)
+    if (payload.ctaLink !== undefined) formData.append('ctaLink', payload.ctaLink)
+    if (payload.displayOrder !== undefined) {
+      formData.append('displayOrder', String(payload.displayOrder))
+    }
+    if (payload.startDate !== undefined) formData.append('startDate', payload.startDate || '')
+    if (payload.endDate !== undefined) formData.append('endDate', payload.endDate || '')
+    if (payload.enabled !== undefined) formData.append('isActive', String(payload.enabled))
+
+    const img = payload.desktopImage || payload.mobileImage
+    if (img?.startsWith('data:')) {
+      const file = dataUrlToFile(img, 'banner.jpg')
+      if (file) formData.append('image', file)
+    }
 
     const { data } = await apiClient.put<{ success: boolean; banner: BackendBanner }>(
       `/banner/${id}`,
-      body,
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
     )
     return mapBanner(data.banner)
   },
