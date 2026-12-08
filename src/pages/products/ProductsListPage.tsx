@@ -283,6 +283,13 @@ export function ProductsListPage() {
           </Button>
           <Button
             variant="outline"
+            leftIcon={<FolderTree className="h-4 w-4" />}
+            onClick={() => navigate('/products/subcategories')}
+          >
+            Subcategories
+          </Button>
+          <Button
+            variant="outline"
             leftIcon={<Layers className="h-4 w-4" />}
             onClick={() => navigate('/products/collections')}
           >

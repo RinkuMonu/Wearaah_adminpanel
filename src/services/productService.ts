@@ -8,6 +8,9 @@ import type {
   ProductCollection,
   ProductColorVariant,
   ProductStatus,
+  ProductSubCategory,
+  SubCategorySizeType,
+  SubCategoryWearType,
 } from '@/types'
 
 const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '')
@@ -511,6 +514,7 @@ export const productService = {
       if (payload.description !== undefined) formData.append('description', payload.description)
       if (payload.brandId !== undefined) formData.append('brandId', payload.brandId)
       if (payload.categoryId !== undefined) formData.append('categoryId', payload.categoryId)
+      if (payload.subCategoryId !== undefined) formData.append('subCategoryId', payload.subCategoryId)
       if (payload.gender !== undefined) formData.append('gender', payload.gender)
       if (payload.collectionId !== undefined) formData.append('collectionId', payload.collectionId)
       if (payload.collectionName !== undefined) formData.append('collectionName', payload.collectionName)
@@ -969,6 +973,162 @@ export const productService = {
       await apiClient.delete(`/admin/video/products/${productId}/video`)
     } catch (error) {
       throw new Error(extractError(error, 'Failed to delete product video'))
+    }
+  },
+
+  async listAllSubCategories(categoryId?: string): Promise<ProductSubCategory[]> {
+    const params: Record<string, unknown> = { limit: 200 }
+    if (categoryId && categoryId !== 'all') params.categoryId = categoryId
+    const { data } = await apiClient.get<{
+      success: boolean
+      categories?: Array<{
+        _id: string
+        name: string
+        slug?: string
+        categoryId?: string | { _id: string; name?: string }
+        sizeType?: SubCategorySizeType
+        wearType?: SubCategoryWearType
+        gender?: string[]
+        smallimage?: string
+        showOnHome?: boolean
+        displayOrder?: number
+        productCount?: number
+        isActive?: boolean
+      }>
+    }>('/subcategory', { params })
+
+    return (data.categories ?? []).map((sc) => ({
+      id: sc._id,
+      name: sc.name,
+      slug: sc.slug || '',
+      categoryId:
+        typeof sc.categoryId === 'object' && sc.categoryId
+          ? sc.categoryId._id
+          : toText(sc.categoryId),
+      categoryName:
+        typeof sc.categoryId === 'object' && sc.categoryId
+          ? toText(sc.categoryId.name)
+          : '',
+      sizeType: sc.sizeType || 'alpha',
+      wearType: sc.wearType || 'topwear',
+      gender: Array.isArray(sc.gender) && sc.gender.length > 0 ? sc.gender : ['Men'],
+      imageUrl: sc.smallimage ? resolveMediaUrl(sc.smallimage) : undefined,
+      showOnHome: sc.showOnHome ?? true,
+      displayOrder: sc.displayOrder ?? 0,
+      productCount: sc.productCount ?? 0,
+      status: sc.isActive === false ? 'hidden' : 'active',
+    }))
+  },
+
+  async createSubCategory(payload: {
+    name: string
+    categoryId: string
+    sizeType?: SubCategorySizeType
+    wearType?: SubCategoryWearType
+    gender?: string[]
+    showOnHome?: boolean
+    imageFile?: File | null
+  }): Promise<ProductSubCategory> {
+    try {
+      const formData = new FormData()
+      formData.append('name', payload.name)
+      formData.append('categoryId', payload.categoryId)
+      formData.append('sizeType', payload.sizeType || 'alpha')
+      formData.append('wearType', payload.wearType || 'topwear')
+      formData.append('gender', JSON.stringify(payload.gender?.length ? payload.gender : ['Men']))
+      formData.append('showOnHome', String(payload.showOnHome ?? true))
+      if (payload.imageFile) {
+        formData.append('smallimage', payload.imageFile)
+      }
+
+      const { data } = await apiClient.post<{
+        success: boolean
+        subCategory: {
+          _id: string
+          name: string
+          slug?: string
+          categoryId?: string
+          sizeType?: SubCategorySizeType
+          wearType?: SubCategoryWearType
+          gender?: string[]
+          smallimage?: string
+          showOnHome?: boolean
+          displayOrder?: number
+          isActive?: boolean
+        }
+      }>('/subcategory', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      const sc = data.subCategory
+      return {
+        id: sc._id,
+        name: sc.name,
+        slug: sc.slug || '',
+        categoryId: sc.categoryId || payload.categoryId,
+        categoryName: '',
+        sizeType: sc.sizeType || payload.sizeType || 'alpha',
+        wearType: sc.wearType || payload.wearType || 'topwear',
+        gender: sc.gender || ['Men'],
+        imageUrl: sc.smallimage ? resolveMediaUrl(sc.smallimage) : undefined,
+        showOnHome: sc.showOnHome ?? true,
+        displayOrder: sc.displayOrder ?? 1,
+        productCount: 0,
+        status: sc.isActive === false ? 'hidden' : 'active',
+      }
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to create subcategory'))
+    }
+  },
+
+  async updateSubCategory(
+    id: string,
+    payload: {
+      name?: string
+      categoryId?: string
+      sizeType?: SubCategorySizeType
+      wearType?: SubCategoryWearType
+      showOnHome?: boolean
+      status?: 'active' | 'hidden'
+      imageFile?: File | null
+    },
+  ): Promise<void> {
+    try {
+      const formData = new FormData()
+      if (payload.name !== undefined) formData.append('name', payload.name)
+      if (payload.categoryId !== undefined) formData.append('categoryId', payload.categoryId)
+      if (payload.sizeType !== undefined) formData.append('sizeType', payload.sizeType)
+      if (payload.wearType !== undefined) formData.append('wearType', payload.wearType)
+      if (payload.showOnHome !== undefined) formData.append('showOnHome', String(payload.showOnHome))
+      if (payload.status !== undefined) formData.append('isActive', String(payload.status === 'active'))
+      if (payload.imageFile) formData.append('smallimage', payload.imageFile)
+
+      await apiClient.put(`/subcategory/${id}`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to update subcategory'))
+    }
+  },
+
+  async deleteSubCategory(id: string): Promise<void> {
+    try {
+      await apiClient.delete(`/subcategory/${id}`)
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to delete subcategory'))
+    }
+  },
+
+  async seedSubCategories(): Promise<{ createdCount: number; total: number; message: string }> {
+    try {
+      const { data } = await apiClient.post<{
+        success: boolean
+        createdCount: number
+        total: number
+        message: string
+      }>('/subcategory/seed')
+      return data
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to sync catalog subcategories'))
     }
   },
 }

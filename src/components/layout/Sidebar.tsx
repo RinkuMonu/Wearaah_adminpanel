@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  Flame,
   Image as ImageIcon,
   Layers,
   LayoutDashboard,
@@ -37,6 +38,7 @@ const ICON_MAP: Record<NavItem['iconName'], typeof LayoutDashboard> = {
   Image: ImageIcon,
   Layers,
   Video,
+  Flame,
 }
 
 function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {

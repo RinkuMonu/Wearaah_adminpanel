@@ -32,6 +32,7 @@ const productSchema = z.object({
   sku: z.string().min(3, 'SKU is required'),
   brandId: z.string().min(1, 'Select a brand'),
   categoryId: z.string().min(1, 'Select a category'),
+  subCategoryId: z.string().optional(),
   collectionId: z.string().optional(),
   isNewArrival: z.boolean().optional(),
   isTopRated: z.boolean().optional(),
@@ -137,6 +138,9 @@ export function ProductFormPage() {
   const [newCollectionImageFile, setNewCollectionImageFile] = useState<File | null>(null)
   const [newCollectionImagePreview, setNewCollectionImagePreview] = useState('')
   const [deleteCollectionTarget, setDeleteCollectionTarget] = useState<{ id: string; name: string } | null>(null)
+  const [subCategoryModalOpen, setSubCategoryModalOpen] = useState(false)
+  const [newSubCategoryName, setNewSubCategoryName] = useState('')
+  const [deleteSubCategoryTarget, setDeleteSubCategoryTarget] = useState<{ id: string; name: string } | null>(null)
   const [skuManuallyEdited, setSkuManuallyEdited] = useState(false)
   const [discountType, setDiscountType] = useState<'fixed' | 'percentage'>('fixed')
   const [discountPercent, setDiscountPercent] = useState<number>(0)
@@ -178,6 +182,7 @@ export function ProductFormPage() {
       sku: '',
       brandId: '',
       categoryId: '',
+      subCategoryId: '',
       collectionId: '',
       isNewArrival: true,
       isTopRated: false,
@@ -197,8 +202,15 @@ export function ProductFormPage() {
   })
 
   const selectedCategoryId = watch('categoryId')
+  const selectedSubCategoryId = watch('subCategoryId')
   const selectedBrandId = watch('brandId')
   const selectedCollectionId = watch('collectionId')
+
+  const { data: subcategories = [] } = useQuery({
+    queryKey: ['subcategories', selectedCategoryId],
+    queryFn: () => productService.listSubCategories(selectedCategoryId),
+    enabled: Boolean(selectedCategoryId),
+  })
   const watchedName = watch('name')
   const watchedPrice = watch('price')
   const watchedCompareAtPrice = watch('compareAtPrice')
@@ -241,6 +253,7 @@ export function ProductFormPage() {
         sku: existingProduct.sku,
         brandId: existingProduct.brandId || brands[0]?.id || '',
         categoryId: existingProduct.categoryId,
+        subCategoryId: existingProduct.subCategoryId || '',
         collectionId:
           existingProduct.collectionId ||
           collections.find((c) => c.name === existingProduct.collectionName)?.id ||
@@ -307,6 +320,7 @@ export function ProductFormPage() {
         brandId: values.brandId,
         categoryId: values.categoryId,
         categoryName: cat?.name ?? 'Essentials',
+        subCategoryId: values.subCategoryId || undefined,
         collectionId: col?.id || undefined,
         collectionName: col?.name || '',
         isNewArrival: Boolean(values.isNewArrival),
@@ -482,6 +496,51 @@ export function ProductFormPage() {
       addToast({
         variant: 'error',
         title: err instanceof Error ? err.message : 'Failed to delete collection',
+      })
+    },
+  })
+
+  const createSubCategoryMutation = useMutation({
+    mutationFn: () =>
+      productService.createSubCategory({
+        name: newSubCategoryName.trim(),
+        categoryId: selectedCategoryId,
+        sizeType: sizeType === 'numeric' ? 'numeric' : 'alpha',
+        wearType: /jean|trouser|pant|lower|short|jogger|chino/i.test(
+          categories.find((c) => c.id === selectedCategoryId)?.name || '',
+        )
+          ? 'bottomwear'
+          : 'topwear',
+      }),
+    onSuccess: (created) => {
+      queryClient.invalidateQueries({ queryKey: ['subcategories', selectedCategoryId] })
+      queryClient.invalidateQueries({ queryKey: ['subcategories-all'] })
+      setValue('subCategoryId', created.id)
+      addToast({ variant: 'success', title: `Subcategory "${created.name}" added` })
+      setSubCategoryModalOpen(false)
+      setNewSubCategoryName('')
+    },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to create subcategory',
+      })
+    },
+  })
+
+  const deleteSubCategoryMutation = useMutation({
+    mutationFn: (subId: string) => productService.deleteSubCategory(subId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['subcategories', selectedCategoryId] })
+      queryClient.invalidateQueries({ queryKey: ['subcategories-all'] })
+      setValue('subCategoryId', '')
+      addToast({ variant: 'success', title: 'Subcategory deleted' })
+      setDeleteSubCategoryTarget(null)
+    },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to delete subcategory',
       })
     },
   })
@@ -764,6 +823,55 @@ export function ProductFormPage() {
                     {errors.categoryId.message}
                   </p>
                 )}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    Subcategory
+                  </span>
+                  {selectedCategoryId && (
+                    <button
+                      type="button"
+                      onClick={() => setSubCategoryModalOpen(true)}
+                      className="text-xs font-medium text-brand-600 hover:underline dark:text-brand-400 cursor-pointer"
+                    >
+                      + Add Subcategory
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    {...register('subCategoryId')}
+                    disabled={!selectedCategoryId}
+                    className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
+                  >
+                    <option value="">
+                      {subcategories.length === 0
+                        ? 'No subcategories for this category'
+                        : 'Select subcategory (optional)'}
+                    </option>
+                    {subcategories.map((sc) => (
+                      <option key={sc.id} value={sc.id}>
+                        {sc.name}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedSubCategoryId && (
+                    <button
+                      type="button"
+                      title="Delete selected subcategory"
+                      aria-label="Delete selected subcategory"
+                      onClick={() => {
+                        const found = subcategories.find((s) => s.id === selectedSubCategoryId)
+                        if (found) setDeleteSubCategoryTarget({ id: found.id, name: found.name })
+                      }}
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-800 dark:hover:bg-rose-500/10 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -1369,6 +1477,49 @@ export function ProductFormPage() {
         title="Delete Collection"
         message={`Are you sure you want to delete collection "${deleteCollectionTarget?.name}"?`}
         confirmLabel="Delete Collection"
+      />
+
+      <Modal
+        open={subCategoryModalOpen}
+        onClose={() => setSubCategoryModalOpen(false)}
+        title="Add New Subcategory"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setSubCategoryModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              isLoading={createSubCategoryMutation.isPending}
+              disabled={!newSubCategoryName.trim() || !selectedCategoryId}
+              onClick={() => createSubCategoryMutation.mutate()}
+            >
+              Add Subcategory
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <InputField
+            label="Subcategory Name"
+            required
+            value={newSubCategoryName}
+            onChange={(e) => setNewSubCategoryName(e.target.value)}
+            placeholder="e.g. Formal Shirts, Slim Fit Jeans"
+          />
+        </div>
+      </Modal>
+
+      <ConfirmModal
+        open={Boolean(deleteSubCategoryTarget)}
+        onClose={() => setDeleteSubCategoryTarget(null)}
+        onConfirm={() =>
+          deleteSubCategoryTarget && deleteSubCategoryMutation.mutate(deleteSubCategoryTarget.id)
+        }
+        isLoading={deleteSubCategoryMutation.isPending}
+        title="Delete Subcategory"
+        message={`Are you sure you want to delete subcategory "${deleteSubCategoryTarget?.name}"?`}
+        confirmLabel="Delete Subcategory"
       />
     </div>
   )
