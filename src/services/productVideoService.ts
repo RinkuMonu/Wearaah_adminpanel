@@ -8,7 +8,42 @@ export interface ProductVideo {
     uploadedAt: string | null
 }
 
+export interface ProductVideoItem {
+    _id: string
+    name: string
+    productVideo: ProductVideo
+}
+
+interface GetAllVideosResponse {
+    success: boolean
+    count: number
+    videos: ProductVideoItem[]
+}
+
+const resolveVideoUrl = (url: string) => {
+    if (!url || url.startsWith('http')) return url
+
+    const baseURL = apiClient.defaults.baseURL || window.location.origin
+    return new URL(url, baseURL).toString()
+}
+
 export const productVideoService = {
+    // Get all uploaded product videos
+    async getAll(): Promise<GetAllVideosResponse> {
+        const { data } = await apiClient.get('/admin/video')
+
+        return {
+            ...data,
+            videos: (data.videos || []).map((item: ProductVideoItem) => ({
+                ...item,
+                productVideo: {
+                    ...item.productVideo,
+                    url: resolveVideoUrl(item.productVideo.url),
+                },
+            })),
+        }
+    },
+
     // Upload video
     async upload(id: string, file: File) {
         const formData = new FormData()
@@ -18,21 +53,18 @@ export const productVideoService = {
             `/admin/video/products/${id}/video`,
             formData,
             {
-                headers: {
-                    'Content-Type': 'multipart/form-data',
-                },
+                headers: { 'Content-Type': 'multipart/form-data' },
             },
         )
 
         return data
     },
 
-    // Get video
+    // Get one product video
     async get(id: string) {
         const { data } = await apiClient.get(
             `/admin/video/products/${id}/video`,
         )
-
         return data
     },
 
@@ -45,9 +77,7 @@ export const productVideoService = {
             `/admin/video/products/${id}/video`,
             formData,
             {
-                headers: {
-                    'Content-Type': 'multipart/form-data',
-                },
+                headers: { 'Content-Type': 'multipart/form-data' },
             },
         )
 

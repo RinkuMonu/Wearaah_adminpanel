@@ -20,6 +20,7 @@ import { CategoriesPage } from '@/pages/products/CategoriesPage'
 import { CollectionsPage } from '@/pages/products/CollectionsPage'
 import { ProductDetailPage } from '@/pages/products/ProductDetailPage'
 import { ProductFormPage } from '@/pages/products/ProductFormPage'
+import { ProductVideosPage } from '@/pages/products/ProductVideosPage'
 import { ProductVideoUploadPage } from '@/pages/products/ProductVideoUploadPage'
 import { ProductsListPage } from '@/pages/products/ProductsListPage'
 import { ReportsPage } from '@/pages/reports/ReportsPage'
@@ -61,6 +62,7 @@ export function AppRouter() {
         {/* Products */}
         <Route path="products" element={<ProductsListPage />} />
         <Route path="products/new" element={<ProductFormPage />} />
+        <Route path="products/videos" element={<ProductVideosPage />} />
         <Route path="products/video-upload" element={<ProductVideoUploadPage />} />
         <Route path="products/categories" element={<CategoriesPage />} />
         <Route path="products/collections" element={<CollectionsPage />} />

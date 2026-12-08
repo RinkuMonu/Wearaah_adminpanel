@@ -291,7 +291,7 @@ export function ProductsListPage() {
           <Button
             variant="outline"
             leftIcon={<Video className="h-4 w-4" />}
-            onClick={() => navigate('/products/video-upload')}
+            onClick={() => navigate('/products/videos')}
           >
             Product Video
           </Button>

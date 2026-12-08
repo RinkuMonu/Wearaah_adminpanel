@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Card, CardContent } from '@/components/common'
 import { productService } from '@/services/productService'
 import { useToastStore } from '@/store/useToastStore'
@@ -20,11 +20,15 @@ const MAX_SELECTED_PRODUCTS = 2
 
 export function ProductVideoUploadPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const initialProductId = searchParams.get('productId')
   const queryClient = useQueryClient()
   const addToast = useToastStore((s) => s.addToast)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([])
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>(() =>
+    initialProductId ? [initialProductId] : [],
+  )
   const [productSearch, setProductSearch] = useState('')
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const [fileError, setFileError] = useState('')
@@ -97,7 +101,7 @@ export function ProductVideoUploadPage() {
       return
     }
     setFileError('')
-    setSelectedFiles((current) => [...current, ...files])
+    setSelectedFiles([files[0]])
   }
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -129,6 +133,7 @@ export function ProductVideoUploadPage() {
       }
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['products'] })
       for (const pid of selectedProductIds) {
         queryClient.invalidateQueries({ queryKey: ['product-video', pid] })
       }
@@ -154,6 +159,7 @@ export function ProductVideoUploadPage() {
   const deleteMutation = useMutation({
     mutationFn: (productId: string) => productService.deleteProductVideo(productId),
     onSuccess: (_data, productId) => {
+      queryClient.invalidateQueries({ queryKey: ['products'] })
       queryClient.invalidateQueries({ queryKey: ['product-video', productId] })
       addToast({ variant: 'success', title: 'Product video removed' })
     },
@@ -316,108 +322,121 @@ export function ProductVideoUploadPage() {
         </CardContent>
       </Card>
 
-      {/* SECTION 1: UPLOADED PRODUCT VIDEOS */}
-      <Card>
-        <CardContent className="space-y-5 p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
-                <Video className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                  Uploaded Product Video{selectedProducts.length > 1 ? 's' : ''}
-                </h2>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {selectedProducts.length > 0
-                    ? `${selectedProducts.length} ${
-                        selectedProducts.length === 1 ? 'product' : 'products'
-                      } selected`
-                    : 'Select one or more products above to view or manage their videos'}
-                </p>
-              </div>
-            </div>
+      {/* UPLOADED PRODUCT VIDEO (shown only when at least one selected product has a video, deduplicated by URL) */}
+      {(() => {
+        const uploadedItems = selectedProducts
+          .map((product, idx) => ({ product, video: videoQueries[idx]?.data }))
+          .filter(
+            (item): item is { product: typeof selectedProducts[number]; video: NonNullable<typeof item.video> } =>
+              Boolean(item.video?.url),
+          )
 
-            {uploadedCount > 0 && (
-              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
-                {uploadedCount} Active
-              </span>
-            )}
-          </div>
+        if (uploadedItems.length === 0) return null
 
-          {selectedProducts.length === 0 ? (
-            <div className="flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-950/40">
-              <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-sm dark:bg-slate-900">
-                <Video className="h-7 w-7 text-slate-400" />
+        const groupedByUrl = new Map<
+          string,
+          { url: string; originalName?: string; products: typeof selectedProducts }
+        >()
+        for (const item of uploadedItems) {
+          const existing = groupedByUrl.get(item.video.url)
+          if (existing) {
+            existing.products.push(item.product)
+          } else {
+            groupedByUrl.set(item.video.url, {
+              url: item.video.url,
+              originalName: item.video.originalName,
+              products: [item.product],
+            })
+          }
+        }
+        const uniqueVideos = Array.from(groupedByUrl.values())
+
+        return (
+          <Card>
+            <CardContent className="space-y-5 p-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+                    <Video className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                      Uploaded Product Video
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      Currently assigned video for selected {selectedProducts.length === 1 ? 'product' : 'products'}
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                  {uploadedCount} Active
+                </span>
               </div>
-              <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                No product selected
-              </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Select single or multiple products above to inspect and manage videos.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {selectedProducts.map((product, idx) => {
-                const vq = videoQueries[idx]
-                const video = vq?.data
-                return (
+
+              <div className="space-y-4">
+                {uniqueVideos.map((entry) => (
                   <div
-                    key={product.id}
+                    key={entry.url}
                     className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800"
                   >
-                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
-                          {product.name}
-                        </p>
-                        <p className="truncate text-[11px] text-slate-500">
-                          {video?.originalName || product.sku}
-                        </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {entry.products.map((p) => (
+                            <span
+                              key={p.id}
+                              className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                            >
+                              {p.name}
+                              <button
+                                type="button"
+                                disabled={deleteMutation.isPending}
+                                onClick={() => deleteMutation.mutate(p.id)}
+                                className="ml-0.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                title={`Remove video from ${p.name}`}
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                        {entry.originalName && (
+                          <p className="truncate text-[11px] text-slate-500">
+                            {entry.originalName}
+                          </p>
+                        )}
                       </div>
-                      {video?.url && (
-                        <button
-                          type="button"
-                          disabled={deleteMutation.isPending}
-                          onClick={() => deleteMutation.mutate(product.id)}
-                          className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 cursor-pointer"
-                          title="Remove product video"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        disabled={deleteMutation.isPending}
+                        onClick={() => {
+                          for (const p of entry.products) {
+                            deleteMutation.mutate(p.id)
+                          }
+                        }}
+                        className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 cursor-pointer"
+                        title="Remove video"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
 
-                    {vq?.isLoading ? (
-                      <div className="flex h-48 items-center justify-center text-xs text-slate-500">
-                        Loading video...
-                      </div>
-                    ) : video?.url ? (
-                      <video
-                        src={video.url}
-                        controls
-                        playsInline
-                        preload="metadata"
-                        className="aspect-video w-full bg-black object-contain"
-                      >
-                        Your browser does not support video playback.
-                      </video>
-                    ) : (
-                      <div className="flex h-48 flex-col items-center justify-center bg-slate-50 text-center dark:bg-slate-950/40">
-                        <FileVideo className="mb-2 h-6 w-6 text-slate-400" />
-                        <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                          No video uploaded for this product
-                        </p>
-                      </div>
-                    )}
+                    <video
+                      src={entry.url}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="aspect-video max-h-[420px] w-full bg-black object-contain"
+                    >
+                      Your browser does not support video playback.
+                    </video>
                   </div>
-                )
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )
+      })()}
 
       {/* SECTION 2: UPLOAD VIDEO TO SELECTED PRODUCTS */}
       <Card>
