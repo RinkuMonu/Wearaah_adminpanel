@@ -133,6 +133,7 @@ export function ProductVideoUploadPage() {
       }
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['products'] })
       for (const pid of selectedProductIds) {
         queryClient.invalidateQueries({ queryKey: ['product-video', pid] })
       }
@@ -158,6 +159,7 @@ export function ProductVideoUploadPage() {
   const deleteMutation = useMutation({
     mutationFn: (productId: string) => productService.deleteProductVideo(productId),
     onSuccess: (_data, productId) => {
+      queryClient.invalidateQueries({ queryKey: ['products'] })
       queryClient.invalidateQueries({ queryKey: ['product-video', productId] })
       addToast({ variant: 'success', title: 'Product video removed' })
     },

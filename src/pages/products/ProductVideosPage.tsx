@@ -29,7 +29,7 @@ export function ProductVideosPage() {
 
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 250)
-  const [videoFilter, setVideoFilter] = useState<VideoFilter>('all')
+  const [videoFilter, setVideoFilter] = useState<VideoFilter>('with_video')
   const [page, setPage] = useState(1)
   const [previewProduct, setPreviewProduct] = useState<Product | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null)
@@ -228,8 +228,8 @@ export function ProductVideosPage() {
               setPage(1)
             }}
             options={[
-              { label: 'All Products', value: 'all' },
               { label: 'With Video', value: 'with_video' },
+              { label: 'All Products', value: 'all' },
               { label: 'Without Video', value: 'without_video' },
             ]}
           />
@@ -240,8 +240,8 @@ export function ProductVideosPage() {
           data={pagedItems}
           isLoading={isLoading}
           keyExtractor={(r) => r.id}
-          emptyTitle="No products found"
-          emptyDescription="Try adjusting your search or filter, or upload a product video."
+          emptyTitle="No product videos uploaded yet"
+          emptyDescription="Click Upload Video to assign a video to 1 or 2 products."
         />
 
         {filteredItems.length > 0 && (
