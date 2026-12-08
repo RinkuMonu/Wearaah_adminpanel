@@ -134,6 +134,7 @@ export function ProductVideoUploadPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['products'] })
+      queryClient.invalidateQueries({ queryKey: ['all-product-videos'] })
       for (const pid of selectedProductIds) {
         queryClient.invalidateQueries({ queryKey: ['product-video', pid] })
       }
@@ -143,9 +144,12 @@ export function ProductVideoUploadPage() {
           selectedProductIds.length === 1 ? 'product' : 'products'
         }`,
       })
+      setSelectedProductIds([])
+      setProductSearch('')
       setSelectedFiles([])
       setFileError('')
       setUploadProgress(null)
+      navigate('/products/videos')
     },
     onError: (err) => {
       setUploadProgress(null)
@@ -160,6 +164,7 @@ export function ProductVideoUploadPage() {
     mutationFn: (productId: string) => productService.deleteProductVideo(productId),
     onSuccess: (_data, productId) => {
       queryClient.invalidateQueries({ queryKey: ['products'] })
+      queryClient.invalidateQueries({ queryKey: ['all-product-videos'] })
       queryClient.invalidateQueries({ queryKey: ['product-video', productId] })
       addToast({ variant: 'success', title: 'Product video removed' })
     },
@@ -322,138 +327,72 @@ export function ProductVideoUploadPage() {
         </CardContent>
       </Card>
 
-      {/* UPLOADED PRODUCT VIDEO (shown only when at least one selected product has a video, deduplicated by URL) */}
-      {(() => {
-        const uploadedItems = selectedProducts
-          .map((product, idx) => ({ product, video: videoQueries[idx]?.data }))
-          .filter(
-            (item): item is { product: typeof selectedProducts[number]; video: NonNullable<typeof item.video> } =>
-              Boolean(item.video?.url),
-          )
-
-        if (uploadedItems.length === 0) return null
-
-        const groupedByUrl = new Map<
-          string,
-          { url: string; originalName?: string; products: typeof selectedProducts }
-        >()
-        for (const item of uploadedItems) {
-          const existing = groupedByUrl.get(item.video.url)
-          if (existing) {
-            existing.products.push(item.product)
-          } else {
-            groupedByUrl.set(item.video.url, {
-              url: item.video.url,
-              originalName: item.video.originalName,
-              products: [item.product],
-            })
-          }
-        }
-        const uniqueVideos = Array.from(groupedByUrl.values())
-
-        return (
-          <Card>
-            <CardContent className="space-y-5 p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
-                    <Video className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                      Uploaded Product Video
-                    </h2>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      Currently assigned video for selected {selectedProducts.length === 1 ? 'product' : 'products'}
-                    </p>
-                  </div>
-                </div>
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
-                  {uploadedCount} Active
-                </span>
-              </div>
-
-              <div className="space-y-4">
-                {uniqueVideos.map((entry) => (
-                  <div
-                    key={entry.url}
-                    className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {entry.products.map((p) => (
-                            <span
-                              key={p.id}
-                              className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                            >
-                              {p.name}
-                              <button
-                                type="button"
-                                disabled={deleteMutation.isPending}
-                                onClick={() => deleteMutation.mutate(p.id)}
-                                className="ml-0.5 text-slate-400 hover:text-rose-600 cursor-pointer"
-                                title={`Remove video from ${p.name}`}
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                        {entry.originalName && (
-                          <p className="truncate text-[11px] text-slate-500">
-                            {entry.originalName}
-                          </p>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        disabled={deleteMutation.isPending}
-                        onClick={() => {
-                          for (const p of entry.products) {
-                            deleteMutation.mutate(p.id)
-                          }
-                        }}
-                        className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 cursor-pointer"
-                        title="Remove video"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    <video
-                      src={entry.url}
-                      controls
-                      playsInline
-                      preload="metadata"
-                      className="aspect-video max-h-[420px] w-full bg-black object-contain"
-                    >
-                      Your browser does not support video playback.
-                    </video>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )
-      })()}
-
-      {/* SECTION 2: UPLOAD VIDEO TO SELECTED PRODUCTS */}
+      {/* SINGLE UNIFIED VIDEO UPLOAD & PREVIEW SECTION */}
       <Card>
         <CardContent className="space-y-5 p-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
-              <CloudUpload className="h-5 w-5" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+                <CloudUpload className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                  Product Video
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Upload MP4, MOV, WEBM, M4V, or OGG video for selected products ({selectedProducts.length} selected).
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                Upload Video
-              </h2>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Upload MP4, MOV, WEBM, M4V, or OGG video to all selected products ({selectedProducts.length} selected).
-              </p>
-            </div>
+            {uploadedCount > 0 && (
+              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                {uploadedCount} Active
+              </span>
+            )}
           </div>
+
+          {(() => {
+            const firstUploaded = selectedProducts
+              .map((product, idx) => ({ product, video: videoQueries[idx]?.data }))
+              .find((item) => Boolean(item.video?.url))
+
+            if (!firstUploaded?.video?.url || selectedFiles.length > 0) return null
+
+            return (
+              <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Video className="h-4 w-4 shrink-0 text-brand-600" />
+                    <span className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">
+                      Current video: {firstUploaded.video.originalName || firstUploaded.product.name}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={deleteMutation.isPending}
+                    onClick={() => {
+                      for (const p of selectedProducts) {
+                        deleteMutation.mutate(p.id)
+                      }
+                    }}
+                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 cursor-pointer"
+                    title="Remove current video"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+                <video
+                  src={firstUploaded.video.url}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="aspect-video max-h-[320px] w-full bg-black object-contain"
+                >
+                  Your browser does not support video playback.
+                </video>
+              </div>
+            )
+          })()}
 
           <input
             ref={fileInputRef}

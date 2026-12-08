@@ -37,6 +37,8 @@ const productSchema = z.object({
   isTopRated: z.boolean().optional(),
   isTrending: z.boolean().optional(),
   isBestSelling: z.boolean().optional(),
+  isTopCategory: z.boolean().optional(),
+  isFiftyPercentDiscount: z.boolean().optional(),
   description: z.string().min(10, 'Description must be at least 10 characters'),
   price: z.coerce.number().positive('Price must be greater than 0'),
   compareAtPrice: z.coerce.number().nonnegative().optional(),
@@ -181,6 +183,8 @@ export function ProductFormPage() {
       isTopRated: false,
       isTrending: false,
       isBestSelling: false,
+      isTopCategory: false,
+      isFiftyPercentDiscount: false,
       description: '',
       price: 99,
       compareAtPrice: 0,
@@ -245,6 +249,8 @@ export function ProductFormPage() {
         isTopRated: existingProduct.isTopRated ?? false,
         isTrending: existingProduct.isTrending ?? false,
         isBestSelling: existingProduct.isBestSelling ?? false,
+        isTopCategory: existingProduct.isTopCategory ?? false,
+        isFiftyPercentDiscount: existingProduct.isFiftyPercentDiscount ?? false,
         description: existingProduct.description,
         price: existingProduct.price,
         compareAtPrice: existingProduct.compareAtPrice ?? 0,
@@ -307,6 +313,8 @@ export function ProductFormPage() {
         isTopRated: Boolean(values.isTopRated),
         isTrending: Boolean(values.isTrending),
         isBestSelling: Boolean(values.isBestSelling),
+        isTopCategory: Boolean(values.isTopCategory),
+        isFiftyPercentDiscount: Boolean(values.isFiftyPercentDiscount),
         description: values.description,
         price: sellingPrice,
         compareAtPrice: resolvedCompareAtPrice,
@@ -904,6 +912,22 @@ export function ProductFormPage() {
                       className="h-3.5 w-3.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                     />
                     <span>Best Selling</span>
+                  </label>
+                  <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-2 dark:border-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      {...register('isTopCategory')}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                    />
+                    <span>Top Categories</span>
+                  </label>
+                  <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-2 dark:border-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      {...register('isFiftyPercentDiscount')}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                    />
+                    <span>50% Discount</span>
                   </label>
                 </div>
               </div>

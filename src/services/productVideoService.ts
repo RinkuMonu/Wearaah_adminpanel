@@ -54,6 +54,7 @@ export const productVideoService = {
             formData,
             {
                 headers: { 'Content-Type': 'multipart/form-data' },
+                timeout: 120000,
             },
         )
 
@@ -78,6 +79,7 @@ export const productVideoService = {
             formData,
             {
                 headers: { 'Content-Type': 'multipart/form-data' },
+                timeout: 120000,
             },
         )
 
