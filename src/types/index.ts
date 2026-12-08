@@ -115,6 +115,11 @@ export interface Product {
   lowStockThreshold: number
   status: ProductStatus
   images: string[]
+  productVideo?: {
+    url: string
+    originalName?: string
+    uploadedAt?: string
+  } | null
   colorVariants?: ProductColorVariant[]
   sizes?: string[]
   variants: ProductVariant[]

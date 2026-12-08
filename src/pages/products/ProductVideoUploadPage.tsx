@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Card, CardContent } from '@/components/common'
 import { productService } from '@/services/productService'
 import { useToastStore } from '@/store/useToastStore'
@@ -20,11 +20,15 @@ const MAX_SELECTED_PRODUCTS = 2
 
 export function ProductVideoUploadPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const initialProductId = searchParams.get('productId')
   const queryClient = useQueryClient()
   const addToast = useToastStore((s) => s.addToast)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([])
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>(() =>
+    initialProductId ? [initialProductId] : [],
+  )
   const [productSearch, setProductSearch] = useState('')
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const [fileError, setFileError] = useState('')

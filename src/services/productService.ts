@@ -141,6 +141,11 @@ interface BackendProduct {
   category?: string
   categoryName?: string
   productImage?: string[]
+  productVideo?: {
+    url?: string
+    originalName?: string
+    uploadedAt?: string
+  } | null
   colorVariants?: Array<{
     _id?: string
     colorName?: string
@@ -280,6 +285,13 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
     lowStockThreshold: Number(p.lowStockThreshold ?? 10),
     status: mapBackendProductStatus(p, totalStock),
     images: primaryImages,
+    productVideo: p.productVideo?.url
+      ? {
+          url: resolveMediaUrl(p.productVideo.url),
+          originalName: p.productVideo.originalName,
+          uploadedAt: p.productVideo.uploadedAt,
+        }
+      : null,
     colorVariants,
     variants,
     tags: p.keywords ?? [],
