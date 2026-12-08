@@ -562,18 +562,48 @@ export const productService = {
         description?: string
         smallimage?: string
         showOnHome?: boolean
+        productCount?: number
         isActive?: boolean
       }>
     }>('/category', { params: { limit: 100 } })
 
-    return (data.categories ?? []).map((cat) => ({
+    const rawCategories = data.categories ?? []
+    const needsFallbackCount = rawCategories.some(
+      (cat) => typeof cat.productCount !== 'number',
+    )
+
+    const fallbackCountMap: Record<string, number> = {}
+    if (needsFallbackCount && rawCategories.length > 0) {
+      try {
+        const prodRes = await apiClient.get<{
+          success: boolean
+          products?: Array<{ categoryId?: string | { _id?: string } }>
+        }>('/product', { params: { page: 1, limit: 1000 } })
+        for (const p of prodRes.data.products ?? []) {
+          const cid =
+            typeof p.categoryId === 'object' && p.categoryId
+              ? p.categoryId._id
+              : p.categoryId
+          if (cid) {
+            fallbackCountMap[String(cid)] = (fallbackCountMap[String(cid)] ?? 0) + 1
+          }
+        }
+      } catch {
+        // Ignore fallback error and use 0
+      }
+    }
+
+    return rawCategories.map((cat) => ({
       id: cat._id,
       name: cat.name,
       slug: cat.slug || '',
       description: cat.description || '',
       imageUrl: cat.smallimage ? resolveMediaUrl(cat.smallimage) : undefined,
       showOnHome: cat.showOnHome ?? true,
-      productCount: 0,
+      productCount:
+        typeof cat.productCount === 'number'
+          ? cat.productCount
+          : (fallbackCountMap[cat._id] ?? 0),
       status: cat.isActive === false ? 'hidden' : 'active',
     }))
   },
@@ -850,6 +880,73 @@ export const productService = {
       await apiClient.delete(`/collection/${id}`)
     } catch (error) {
       throw new Error(extractError(error, 'Failed to delete collection'))
+    }
+  },
+
+  async getProductVideo(productId: string): Promise<{
+    url: string
+    originalName?: string
+    uploadedAt?: string
+  } | null> {
+    try {
+      const { data } = await apiClient.get<{
+        success: boolean
+        productVideo?: {
+          url?: string
+          originalName?: string
+          uploadedAt?: string
+        } | null
+      }>(`/admin/video/products/${productId}/video`)
+      if (!data.productVideo?.url) return null
+      return {
+        url: resolveMediaUrl(data.productVideo.url),
+        originalName: data.productVideo.originalName,
+        uploadedAt: data.productVideo.uploadedAt,
+      }
+    } catch {
+      return null
+    }
+  },
+
+  async uploadProductVideo(
+    productId: string,
+    file: File,
+    onProgress?: (percent: number) => void,
+  ): Promise<{ url: string; originalName?: string; uploadedAt?: string }> {
+    try {
+      const formData = new FormData()
+      formData.append('video', file)
+      const { data } = await apiClient.post<{
+        success: boolean
+        productVideo: {
+          url: string
+          originalName?: string
+          uploadedAt?: string
+        }
+      }>(`/admin/video/products/${productId}/video`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 120000,
+        onUploadProgress: (evt) => {
+          if (onProgress && evt.total) {
+            onProgress(Math.round((evt.loaded * 100) / evt.total))
+          }
+        },
+      })
+      return {
+        url: resolveMediaUrl(data.productVideo.url),
+        originalName: data.productVideo.originalName,
+        uploadedAt: data.productVideo.uploadedAt,
+      }
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to upload product video'))
+    }
+  },
+
+  async deleteProductVideo(productId: string): Promise<void> {
+    try {
+      await apiClient.delete(`/admin/video/products/${productId}/video`)
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to delete product video'))
     }
   },
 }

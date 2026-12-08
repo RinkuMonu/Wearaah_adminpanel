@@ -1,224 +1,176 @@
-
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
+  Check,
+  CloudUpload,
   FileVideo,
+  Search,
+  Trash2,
   Upload,
   Video,
-  Trash2,
+  X,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  SelectField,
-} from '@/components/common'
-import { productService, resolveMediaUrl } from '@/services/productService'
-import { productVideoService } from '@/services/productVideoService'
+import { Button, Card, CardContent } from '@/components/common'
+import { productService } from '@/services/productService'
+import { useToastStore } from '@/store/useToastStore'
 
-interface ProductVideo {
-  url: string
-  publicId: string
-  originalName: string
-  uploadedAt: string | null
-}
-
-interface ProductVideoResponse {
-  success: boolean
-  message: string
-  productVideo: ProductVideo | null
-}
+const MAX_SELECTED_PRODUCTS = 2
 
 export function ProductVideoUploadPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const addToast = useToastStore((s) => s.addToast)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const [selectedProductId, setSelectedProductId] = useState('')
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([])
+  const [productSearch, setProductSearch] = useState('')
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const [fileError, setFileError] = useState('')
-  const [previewUrl, setPreviewUrl] = useState('')
-  const [actionMessage, setActionMessage] = useState('')
-  const [actionError, setActionError] = useState('')
+  const [dragActive, setDragActive] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
 
-  // Fetch products
+  // Load products
   const {
-    data: products,
+    data: productsData,
     isLoading,
     isError,
     error,
   } = useQuery({
     queryKey: ['products', 'video-upload'],
-    queryFn: () => productService.list({ page: 1, pageSize: 100 }),
+    queryFn: () => productService.list({ page: 1, pageSize: 200 }),
   })
 
-  // Fetch existing product video
-  const {
-    data: videoData,
-    isLoading: isVideoLoading,
-    isError: isVideoError,
-  } = useQuery<ProductVideoResponse>({
-    queryKey: ['product-video', selectedProductId],
-    queryFn: () => productVideoService.get(selectedProductId),
-    enabled: Boolean(selectedProductId),
-  })
+  const allProducts = productsData?.items ?? []
 
-  const existingVideo = videoData?.productVideo
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase()
+    if (!q) return allProducts
+    return allProducts.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.categoryName.toLowerCase().includes(q),
+    )
+  }, [allProducts, productSearch])
 
-  const hasExistingVideo = Boolean(
-    existingVideo?.publicId || existingVideo?.url,
+  const selectedProducts = useMemo(
+    () => allProducts.filter((p) => selectedProductIds.includes(p.id)),
+    [allProducts, selectedProductIds],
   )
 
-  // Upload or replace video
-  const uploadMutation = useMutation({
-    mutationFn: async ({
-      id,
-      file,
-    }: {
-      id: string
-      file: File
-    }) => {
-      return hasExistingVideo
-        ? productVideoService.update(id, file)
-        : productVideoService.upload(id, file)
-    },
-
-    onSuccess: () => {
-      setSelectedFile(null)
-      setActionError('')
-      setActionMessage('Product video saved successfully.')
-
-      queryClient.invalidateQueries({
-        queryKey: ['product-video', selectedProductId],
-      })
-    },
-
-    onError: (error) => {
-      setActionMessage('')
-      setActionError(
-        error instanceof Error ? error.message : 'Unable to upload video.',
-      )
-    },
+  // Fetch existing uploaded video for each selected product
+  const videoQueries = useQueries({
+    queries: selectedProducts.map((product) => ({
+      queryKey: ['product-video', product.id],
+      queryFn: () => productService.getProductVideo(product.id),
+      enabled: Boolean(product.id),
+    })),
   })
 
-  // Delete video
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => productVideoService.remove(id),
-
-    onSuccess: () => {
-      setSelectedFile(null)
-      setActionError('')
-      setActionMessage('Product video deleted successfully.')
-
-      queryClient.invalidateQueries({
-        queryKey: ['product-video', selectedProductId],
-      })
-    },
-
-    onError: (error) => {
-      setActionMessage('')
-      setActionError(
-        error instanceof Error ? error.message : 'Unable to delete video.',
-      )
-    },
-  })
-
-  // Local video preview
-  useEffect(() => {
-    if (!selectedFile) {
-      setPreviewUrl('')
-      return
-    }
-
-    const url = URL.createObjectURL(selectedFile)
-    setPreviewUrl(url)
-
-    return () => URL.revokeObjectURL(url)
-  }, [selectedFile])
-
-  // Product selection
-  const handleProductChange = (
-    event: React.ChangeEvent<HTMLSelectElement>,
-  ) => {
-    setSelectedProductId(event.target.value)
-    setActionMessage('')
-    setActionError('')
-  }
-
-  // Video selection
-  const handleFileChange = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const input = event.currentTarget
-    const file = input.files?.[0]
-    input.value = ''
-
-    if (!file) return
-
-    const hasVideoExtension = /\.(mp4|mov|webm|m4v|ogv|ogg)$/i.test(
-      file.name,
-    )
-
-    if (
-      file.type &&
-      !file.type.startsWith('video/') &&
-      !hasVideoExtension
-    ) {
-      setFileError('Please choose a valid video file.')
-      return
-    }
-
-    setFileError('')
-    setActionMessage('')
-    setActionError('')
-    setSelectedFile(file)
-  }
-
-  // Upload video
-  const handleUpload = () => {
-    if (!selectedProductId || !selectedFile) return
-
-    setActionMessage('')
-    setActionError('')
-
-    uploadMutation.mutate({
-      id: selectedProductId,
-      file: selectedFile,
+  const toggleProduct = (id: string) => {
+    setSelectedProductIds((prev) => {
+      if (prev.includes(id)) {
+        return prev.filter((item) => item !== id)
+      }
+      if (prev.length >= MAX_SELECTED_PRODUCTS) {
+        addToast({
+          variant: 'warning',
+          title: 'Maximum 2 products allowed',
+          description: 'You can select 1 or 2 products at a time.',
+        })
+        return prev
+      }
+      return [...prev, id]
     })
   }
 
-  // Delete video
-  const handleDelete = () => {
-    if (!selectedProductId) return
-
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this product video?',
+  const addVideos = (files: File[]) => {
+    if (!files.length) return
+    const allowedExtension = /\.(mp4|mov|webm|m4v|ogv|ogg)$/i
+    const invalidFile = files.some(
+      (file) => !file.type.startsWith('video/') && !allowedExtension.test(file.name),
     )
-
-    if (!confirmed) return
-
-    setActionMessage('')
-    setActionError('')
-    deleteMutation.mutate(selectedProductId)
+    if (invalidFile) {
+      setFileError('Please select valid video files (MP4, MOV, WEBM, M4V, OGG).')
+      return
+    }
+    setFileError('')
+    setSelectedFiles((current) => [...current, ...files])
   }
 
-  const videoSource = selectedFile
-    ? previewUrl
-    : existingVideo?.url
-      ? resolveMediaUrl(existingVideo.url)
-      : ''
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    addVideos(files)
+  }
 
-  const isSaving =
-    uploadMutation.isPending || deleteMutation.isPending
+  const removeSelectedVideo = (index: number) => {
+    setSelectedFiles((current) => current.filter((_, i) => i !== index))
+  }
+
+  const uploadMutation = useMutation({
+    mutationFn: async () => {
+      if (selectedProductIds.length === 0) {
+        throw new Error('Select at least one product first.')
+      }
+      if (selectedFiles.length === 0) {
+        throw new Error('Select a video file to upload.')
+      }
+      const primaryVideo = selectedFiles[0]
+      const total = selectedProductIds.length
+      for (let i = 0; i < total; i++) {
+        const pid = selectedProductIds[i]
+        await productService.uploadProductVideo(pid, primaryVideo, (pct) => {
+          const overall = Math.round(((i + pct / 100) / total) * 100)
+          setUploadProgress(overall)
+        })
+      }
+    },
+    onSuccess: () => {
+      for (const pid of selectedProductIds) {
+        queryClient.invalidateQueries({ queryKey: ['product-video', pid] })
+      }
+      addToast({
+        variant: 'success',
+        title: `Video uploaded for ${selectedProductIds.length} ${
+          selectedProductIds.length === 1 ? 'product' : 'products'
+        }`,
+      })
+      setSelectedFiles([])
+      setFileError('')
+      setUploadProgress(null)
+    },
+    onError: (err) => {
+      setUploadProgress(null)
+      addToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to upload video',
+      })
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (productId: string) => productService.deleteProductVideo(productId),
+    onSuccess: (_data, productId) => {
+      queryClient.invalidateQueries({ queryKey: ['product-video', productId] })
+      addToast({ variant: 'success', title: 'Product video removed' })
+    },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to remove video',
+      })
+    },
+  })
+
+  const uploadedCount = videoQueries.filter((q) => Boolean(q.data?.url)).length
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex items-center gap-3">
+    <div className="mx-auto max-w-5xl space-y-6 pb-8">
+      {/* PAGE HEADER */}
+      <div className="space-y-3">
         <Button
           variant="ghost"
           size="sm"
@@ -227,200 +179,354 @@ export function ProductVideoUploadPage() {
         >
           Back to Products
         </Button>
+
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            Product Video Management
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Select 1 or 2 products to upload and manage their videos.
+          </p>
+        </div>
       </div>
 
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-          Upload Product Video
-        </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Choose a product and upload or manage its video.
-        </p>
-      </div>
-
+      {/* PRODUCT MULTI-SELECTION */}
       <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
-              <Video className="h-5 w-5" />
-            </span>
-
+        <CardContent className="space-y-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle>Product video</CardTitle>
-              <CardDescription>
-                Select a product and manage its video.
-              </CardDescription>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Select Product(s) <span className="text-rose-500">*</span>
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Choose 1 or up to 2 products ({selectedProductIds.length}/{MAX_SELECTED_PRODUCTS} selected).
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {selectedProductIds.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedProductIds([])}
+                >
+                  Clear ({selectedProductIds.length})
+                </Button>
+              )}
             </div>
           </div>
-        </CardHeader>
 
-        <CardContent className="space-y-5">
-          {/* Product dropdown */}
-          {isError ? (
-            <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
-              {error instanceof Error
-                ? error.message
-                : 'Unable to load products.'}
-            </p>
-          ) : (
-            <SelectField
-              label="Product"
-              required
-              value={selectedProductId}
-              onChange={handleProductChange}
-              disabled={isLoading || isSaving}
-              options={[
-                {
-                  label: isLoading
-                    ? 'Loading products...'
-                    : 'Select a product',
-                  value: '',
-                },
-                ...(products?.items ?? []).map((product) => ({
-                  label: `${product.name} (${product.sku})`,
-                  value: product.id,
-                })),
-              ]}
-            />
+          {/* Selected chips */}
+          {selectedProducts.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {selectedProducts.map((product) => (
+                <span
+                  key={product.id}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/15 dark:text-brand-300"
+                >
+                  <span className="max-w-[200px] truncate">{product.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => toggleProduct(product.id)}
+                    className="rounded-full p-0.5 hover:bg-brand-200/60 dark:hover:bg-brand-500/30 cursor-pointer"
+                    aria-label={`Remove ${product.name}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
           )}
 
-          {/* Hidden file input */}
+          {/* Search box */}
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={productSearch}
+              onChange={(e) => setProductSearch(e.target.value)}
+              placeholder="Search products by name, SKU, or category..."
+              className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
+            />
+          </div>
+
+          {isError ? (
+            <p className="text-sm text-rose-500">
+              {error instanceof Error ? error.message : 'Unable to load products.'}
+            </p>
+          ) : isLoading ? (
+            <p className="py-4 text-center text-xs text-slate-500">Loading products...</p>
+          ) : filteredProducts.length === 0 ? (
+            <p className="py-4 text-center text-xs text-slate-500">No matching products found.</p>
+          ) : (
+            <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+              {filteredProducts.map((product) => {
+                const isSelected = selectedProductIds.includes(product.id)
+                const isLimitReached =
+                  !isSelected && selectedProductIds.length >= MAX_SELECTED_PRODUCTS
+                return (
+                  <button
+                    key={product.id}
+                    type="button"
+                    disabled={isLimitReached}
+                    onClick={() => toggleProduct(product.id)}
+                    className={`flex items-center justify-between gap-3 rounded-xl border p-2.5 text-left transition ${
+                      isSelected
+                        ? 'cursor-pointer border-brand-500 bg-brand-50/70 ring-1 ring-brand-500/30 dark:border-brand-400 dark:bg-brand-500/10'
+                        : isLimitReached
+                          ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-50 dark:border-slate-800 dark:bg-slate-900/50'
+                          : 'cursor-pointer border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {product.images[0] ? (
+                        <img
+                          src={product.images[0]}
+                          alt={product.name}
+                          className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
+                        />
+                      ) : (
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[10px] font-semibold text-slate-500 dark:bg-slate-800">
+                          {product.name.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          {product.name}
+                        </p>
+                        <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                          {product.sku} · {product.categoryName}
+                        </p>
+                      </div>
+                    </div>
+                    <div
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
+                        isSelected
+                          ? 'border-brand-600 bg-brand-600 text-white dark:border-brand-500 dark:bg-brand-500'
+                          : 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950'
+                      }`}
+                    >
+                      {isSelected && <Check className="h-3.5 w-3.5" />}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* SECTION 1: UPLOADED PRODUCT VIDEOS */}
+      <Card>
+        <CardContent className="space-y-5 p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+                <Video className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                  Uploaded Product Video{selectedProducts.length > 1 ? 's' : ''}
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {selectedProducts.length > 0
+                    ? `${selectedProducts.length} ${
+                        selectedProducts.length === 1 ? 'product' : 'products'
+                      } selected`
+                    : 'Select one or more products above to view or manage their videos'}
+                </p>
+              </div>
+            </div>
+
+            {uploadedCount > 0 && (
+              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                {uploadedCount} Active
+              </span>
+            )}
+          </div>
+
+          {selectedProducts.length === 0 ? (
+            <div className="flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-950/40">
+              <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-sm dark:bg-slate-900">
+                <Video className="h-7 w-7 text-slate-400" />
+              </div>
+              <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                No product selected
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Select single or multiple products above to inspect and manage videos.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {selectedProducts.map((product, idx) => {
+                const vq = videoQueries[idx]
+                const video = vq?.data
+                return (
+                  <div
+                    key={product.id}
+                    className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                          {product.name}
+                        </p>
+                        <p className="truncate text-[11px] text-slate-500">
+                          {video?.originalName || product.sku}
+                        </p>
+                      </div>
+                      {video?.url && (
+                        <button
+                          type="button"
+                          disabled={deleteMutation.isPending}
+                          onClick={() => deleteMutation.mutate(product.id)}
+                          className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 cursor-pointer"
+                          title="Remove product video"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    {vq?.isLoading ? (
+                      <div className="flex h-48 items-center justify-center text-xs text-slate-500">
+                        Loading video...
+                      </div>
+                    ) : video?.url ? (
+                      <video
+                        src={video.url}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="aspect-video w-full bg-black object-contain"
+                      >
+                        Your browser does not support video playback.
+                      </video>
+                    ) : (
+                      <div className="flex h-48 flex-col items-center justify-center bg-slate-50 text-center dark:bg-slate-950/40">
+                        <FileVideo className="mb-2 h-6 w-6 text-slate-400" />
+                        <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                          No video uploaded for this product
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* SECTION 2: UPLOAD VIDEO TO SELECTED PRODUCTS */}
+      <Card>
+        <CardContent className="space-y-5 p-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+              <CloudUpload className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                Upload Video
+              </h2>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Upload MP4, MOV, WEBM, M4V, or OGG video to all selected products ({selectedProducts.length} selected).
+              </p>
+            </div>
+          </div>
+
           <input
             ref={fileInputRef}
             type="file"
-            accept="video/*"
+            accept="video/mp4,video/quicktime,video/webm,video/x-m4v,video/ogg,.mp4,.mov,.webm,.m4v,.ogv,.ogg"
             onChange={handleFileChange}
             className="hidden"
           />
 
-          {selectedProductId && isVideoLoading && (
-            <p className="text-sm text-slate-500">
-              Loading product video...
+          <div
+            onDragOver={(e) => {
+              e.preventDefault()
+              setDragActive(true)
+            }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={(e) => {
+              e.preventDefault()
+              setDragActive(false)
+              addVideos(Array.from(e.dataTransfer.files ?? []))
+            }}
+            onClick={() => fileInputRef.current?.click()}
+            className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition ${
+              dragActive
+                ? 'border-brand-500 bg-brand-50/60 dark:bg-brand-500/10'
+                : 'border-slate-300 bg-slate-50/70 hover:border-brand-400 dark:border-slate-700 dark:bg-slate-950/40'
+            }`}
+          >
+            <Upload className="mb-3 h-8 w-8 text-brand-600 dark:text-brand-400" />
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+              Click or drag &amp; drop a product video here
             </p>
-          )}
-
-          {selectedProductId && isVideoError && (
-            <p className="text-xs text-amber-600 dark:text-amber-400">
-              Could not load the existing video. You can still select a video
-              to upload.
+            <p className="mt-1 text-xs text-slate-500">
+              Supports MP4, MOV, WEBM, M4V, OGG
             </p>
-          )}
+          </div>
 
-          {/* Video preview or upload area */}
-          {videoSource ? (
-            <div className="space-y-3">
-              <video
-                key={videoSource}
-                controls
-                src={videoSource}
-                className="max-h-[420px] w-full rounded-xl bg-slate-950"
-              >
-                Your browser does not support video playback.
-              </video>
+          {fileError && <p className="text-xs text-rose-600 dark:text-rose-400">{fileError}</p>}
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                  <FileVideo className="h-4 w-4 shrink-0" />
-
-                  <span className="truncate">
-                    {selectedFile?.name ||
-                      existingVideo?.originalName ||
-                      'Product video'}
-                  </span>
-                </div>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isSaving}
+          {selectedFiles.length > 0 && (
+            <div className="space-y-2">
+              {selectedFiles.map((file, index) => (
+                <div
+                  key={`${file.name}-${file.size}-${index}`}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-800"
                 >
-                  Choose another video
-                </Button>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <FileVideo className="h-4 w-4 shrink-0 text-brand-600" />
+                    <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                      {file.name}
+                    </span>
+                    <span className="shrink-0 text-slate-400">
+                      ({(file.size / (1024 * 1024)).toFixed(1)} MB)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeSelectedVideo(index)}
+                    className="rounded p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {uploadProgress !== null && (
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs text-slate-500">
+                <span>Uploading video...</span>
+                <span>{uploadProgress}%</span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                <div
+                  className="h-full bg-brand-600 transition-all"
+                  style={{ width: `${uploadProgress}%` }}
+                />
               </div>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isSaving}
-              className="flex w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/60 px-5 py-12 text-center text-slate-500 transition hover:border-brand-500 hover:bg-brand-50/40 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:bg-brand-500/5"
-            >
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-brand-600 shadow-sm dark:bg-slate-900 dark:text-brand-400">
-                <Upload className="h-5 w-5" />
-              </span>
-
-              <span>
-                <span className="block text-sm font-medium text-slate-800 dark:text-slate-200">
-                  Choose a video to preview
-                </span>
-
-                <span className="mt-1 block text-xs text-slate-500">
-                  Select a video file from your device
-                </span>
-              </span>
-            </button>
           )}
 
-          {/* Errors and messages */}
-          {fileError && (
-            <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
-              {fileError}
-            </p>
-          )}
-
-          {actionError && (
-            <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
-              {actionError}
-            </p>
-          )}
-
-          {actionMessage && (
-            <p className="text-sm text-green-600 dark:text-green-400">
-              {actionMessage}
-            </p>
-          )}
-
-          {/* Delete existing video */}
-          {hasExistingVideo && !selectedFile && (
-            <div className="flex justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                leftIcon={<Trash2 className="h-4 w-4" />}
-                onClick={handleDelete}
-                disabled={isSaving}
-              >
-                {deleteMutation.isPending
-                  ? 'Deleting...'
-                  : 'Delete Video'}
-              </Button>
-            </div>
-          )}
-
-          <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-            You can choose a video first and select a product afterwards.
-            Select both before uploading.
-          </p>
-
-          {/* Upload button */}
           <div className="flex justify-end">
             <Button
               variant="primary"
+              isLoading={uploadMutation.isPending}
+              disabled={selectedProductIds.length === 0 || selectedFiles.length === 0}
               leftIcon={<Upload className="h-4 w-4" />}
-              disabled={
-                !selectedProductId ||
-                !selectedFile ||
-                isSaving ||
-                isVideoLoading
-              }
-              onClick={handleUpload}
+              onClick={() => uploadMutation.mutate()}
             >
-              {uploadMutation.isPending
-                ? 'Uploading...'
-                : hasExistingVideo
-                  ? 'Replace Video'
-                  : 'Upload Video'}
+              {selectedProductIds.length > 1
+                ? `Upload to ${selectedProductIds.length} Products`
+                : 'Upload Video'}
             </Button>
           </div>
         </CardContent>
