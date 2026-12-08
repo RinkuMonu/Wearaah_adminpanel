@@ -4,6 +4,7 @@ import {
   ChevronRight,
   CreditCard,
   Image as ImageIcon,
+  Layers,
   LayoutDashboard,
   Package,
   Settings,
@@ -33,6 +34,7 @@ const ICON_MAP: Record<NavItem['iconName'], typeof LayoutDashboard> = {
   Settings,
   Star,
   Image: ImageIcon,
+  Layers,
 }
 
 function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {

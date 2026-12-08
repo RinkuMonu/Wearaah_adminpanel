@@ -8,6 +8,7 @@ import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { CouponsPage } from '@/pages/coupons/CouponsPage'
+import { CombosPage } from '@/pages/combos/CombosPage'
 import { CustomerDetailPage } from '@/pages/customers/CustomerDetailPage'
 import { CustomersListPage } from '@/pages/customers/CustomersListPage'
 import { DashboardPage } from '@/pages/dashboard/DashboardPage'
@@ -81,6 +82,7 @@ export function AppRouter() {
         <Route path="banners" element={<BannersPage />} />
         <Route path="banners/new" element={<BannerFormPage />} />
         <Route path="banners/:id/edit" element={<BannerFormPage />} />
+        <Route path="combos" element={<CombosPage />} />
 
         {/* Operations */}
         <Route path="inventory" element={<InventoryPage />} />

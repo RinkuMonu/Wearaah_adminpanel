@@ -14,6 +14,7 @@ export interface NavItem {
     | 'Settings'
     | 'Star'
     | 'Image'
+    | 'Layers'
   badge?: string
 }
 
@@ -46,6 +47,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     title: 'Storefront',
     items: [
       { label: 'Banners', path: '/banners', iconName: 'Image' },
+      { label: 'Product Combos', path: '/combos', iconName: 'Layers' },
     ],
   },
   {
@@ -71,6 +73,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   coupons: 'Coupons & Discounts',
   payments: 'Payments',
   banners: 'Banner Management',
+  combos: 'Product Combos',
   reports: 'Reports & Analytics',
   staff: 'Staff & Roles',
   settings: 'Settings',
