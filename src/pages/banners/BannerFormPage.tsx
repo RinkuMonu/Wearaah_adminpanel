@@ -84,7 +84,7 @@ function ImageUploadBox({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
           {label} <span className="text-rose-500">*</span>
         </label>
@@ -312,50 +312,6 @@ function BannerFormInner({
             </CardContent>
           </Card>
 
-          {/* Banner Images */}
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>Banner Images</CardTitle>
-                <CardDescription>
-                  Upload separate artwork for desktop and mobile viewports
-                </CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <ImageUploadBox
-                label="Desktop Banner Image"
-                hint="Recommended: 1600×600"
-                aspectClass="aspect-[16/7]"
-                value={form.desktopImage}
-                error={errors.desktopImage}
-                onChange={(val) => {
-                  clearError('desktopImage')
-                  setForm({ ...form, desktopImage: val })
-                }}
-                onError={(msg) => {
-                  setErrors((prev) => ({ ...prev, desktopImage: msg }))
-                  addToast({ variant: 'error', title: 'Invalid desktop image', description: msg })
-                }}
-              />
-              <ImageUploadBox
-                label="Mobile Banner Image"
-                hint="Recommended: 750×1000"
-                aspectClass="aspect-[3/4] max-w-[240px]"
-                value={form.mobileImage}
-                error={errors.mobileImage}
-                onChange={(val) => {
-                  clearError('mobileImage')
-                  setForm({ ...form, mobileImage: val })
-                }}
-                onError={(msg) => {
-                  setErrors((prev) => ({ ...prev, mobileImage: msg }))
-                  addToast({ variant: 'error', title: 'Invalid mobile image', description: msg })
-                }}
-              />
-            </CardContent>
-          </Card>
-
           {/* Banner Content */}
           <Card>
             <CardHeader>
@@ -474,6 +430,56 @@ function BannerFormInner({
               {isEdit ? 'Save Changes' : 'Create Banner'}
             </Button>
           </div>
+        </div>
+
+        {/* Full-width banner artwork */}
+        <div className="space-y-6 lg:col-span-3">
+          <Card>
+            <CardHeader>
+              <div>
+                <CardTitle>Banner Images</CardTitle>
+                <CardDescription>
+                  Upload separate artwork for desktop and mobile viewports
+                </CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/30">
+                <ImageUploadBox
+                  label="Mobile Banner Image"
+                  hint="Recommended: 750×1000"
+                  aspectClass="aspect-[3/4]"
+                  value={form.mobileImage}
+                  error={errors.mobileImage}
+                  onChange={(val) => {
+                    clearError('mobileImage')
+                    setForm({ ...form, mobileImage: val })
+                  }}
+                  onError={(msg) => {
+                    setErrors((prev) => ({ ...prev, mobileImage: msg }))
+                    addToast({ variant: 'error', title: 'Invalid mobile image', description: msg })
+                  }}
+                />
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/30">
+                <ImageUploadBox
+                  label="Desktop Banner Image"
+                  hint="Recommended: 1600×600"
+                  aspectClass="aspect-[16/7]"
+                  value={form.desktopImage}
+                  error={errors.desktopImage}
+                  onChange={(val) => {
+                    clearError('desktopImage')
+                    setForm({ ...form, desktopImage: val })
+                  }}
+                  onError={(msg) => {
+                    setErrors((prev) => ({ ...prev, desktopImage: msg }))
+                    addToast({ variant: 'error', title: 'Invalid desktop image', description: msg })
+                  }}
+                />
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </form>
 
