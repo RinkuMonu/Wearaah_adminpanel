@@ -104,6 +104,7 @@ export interface CreateProductPayload {
   brandId: string
   categoryId: string
   subCategoryId?: string
+  productType?: string
   hsnCode?: string
   gender: string
   status: 'pending' | 'draft'
@@ -143,6 +144,7 @@ interface BackendProduct {
   brand?: string
   category?: string
   categoryName?: string
+  productType?: string
   productImage?: string[]
   productVideo?: {
     url?: string
@@ -263,6 +265,24 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
     (typeof p.brandId === 'object' && p.brandId !== null ? toText(p.brandId.name) : '') ||
     ''
 
+  const PRODUCT_TYPE_STORAGE_KEY = 'wearaah_product_types_v1'
+  let storedProductType: string | undefined
+  let storedCollectionName: string | undefined
+  try {
+    const raw = window.localStorage.getItem(PRODUCT_TYPE_STORAGE_KEY)
+    if (raw) {
+      const map = JSON.parse(raw) as Record<string, string>
+      storedProductType = map[p._id]
+    }
+    const rawCol = window.localStorage.getItem('wearaah_product_collections_v1')
+    if (rawCol) {
+      const colMap = JSON.parse(rawCol) as Record<string, string>
+      storedCollectionName = colMap[p._id]
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
   return {
     id: p._id,
     name: toText(p.name) || 'Untitled Product',
@@ -270,6 +290,7 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
     sku: toText(p.sku) || toText(variants[0]?.sku) || toText(p.hsnCode) || p._id.slice(-6).toUpperCase(),
     categoryId: catId,
     categoryName: catName,
+    productType: toText(p.productType) || storedProductType || undefined,
     brandId: brandId || undefined,
     brandName: brandName || undefined,
     gender: Array.isArray(p.gender) ? p.gender[0] : p.gender,
@@ -277,7 +298,7 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
       typeof p.collectionId === 'object' && p.collectionId
         ? p.collectionId._id
         : toText(p.collectionId) || undefined,
-    collectionName: toText(p.collectionName),
+    collectionName: storedCollectionName ?? toText(p.collectionName),
     isNewArrival: p.isNewArrival ?? true,
     isTopRated: p.isTopRated ?? false,
     isTrending: p.isTrending ?? false,
@@ -418,6 +439,9 @@ export const productService = {
         if (payload.collectionName) {
           formData.append('collectionName', payload.collectionName)
         }
+        if (payload.productType?.trim()) {
+          formData.append('productType', payload.productType.trim())
+        }
         formData.append('isNewArrival', String(payload.isNewArrival ?? true))
         formData.append('isTopRated', String(payload.isTopRated ?? false))
         formData.append('isTrending', String(payload.isTrending ?? false))
@@ -456,6 +480,9 @@ export const productService = {
         formData.append('brandId', payload.brandId)
         if (payload.subCategoryId) {
           formData.append('subCategoryId', payload.subCategoryId)
+        }
+        if (payload.productType?.trim()) {
+          formData.append('productType', payload.productType.trim())
         }
         if (payload.hsnCode?.trim()) {
           formData.append('hsnCode', payload.hsnCode.trim())
@@ -497,7 +524,32 @@ export const productService = {
           }
         },
       })
-      return mapBackendProduct(data.product)
+      const created = mapBackendProduct(data.product)
+      const submittedType = 'productType' in payload ? payload.productType : undefined
+      if (submittedType?.trim()) {
+        try {
+          const raw = window.localStorage.getItem('wearaah_product_types_v1')
+          const map = raw ? (JSON.parse(raw) as Record<string, string>) : {}
+          map[created.id] = submittedType.trim()
+          window.localStorage.setItem('wearaah_product_types_v1', JSON.stringify(map))
+        } catch {
+          // Ignore storage errors
+        }
+        created.productType = submittedType.trim()
+      }
+      const submittedCollection = 'collectionName' in payload ? payload.collectionName : undefined
+      if (submittedCollection !== undefined) {
+        try {
+          const rawCol = window.localStorage.getItem('wearaah_product_collections_v1')
+          const colMap = rawCol ? (JSON.parse(rawCol) as Record<string, string>) : {}
+          colMap[created.id] = submittedCollection
+          window.localStorage.setItem('wearaah_product_collections_v1', JSON.stringify(colMap))
+        } catch {
+          // Ignore storage errors
+        }
+        created.collectionName = submittedCollection
+      }
+      return created
     } catch (error) {
       throw new Error(extractError(error, 'Failed to create product'))
     }
@@ -515,6 +567,7 @@ export const productService = {
       if (payload.brandId !== undefined) formData.append('brandId', payload.brandId)
       if (payload.categoryId !== undefined) formData.append('categoryId', payload.categoryId)
       if (payload.subCategoryId !== undefined) formData.append('subCategoryId', payload.subCategoryId)
+      if (payload.productType !== undefined) formData.append('productType', payload.productType)
       if (payload.gender !== undefined) formData.append('gender', payload.gender)
       if (payload.collectionId !== undefined) formData.append('collectionId', payload.collectionId)
       if (payload.collectionName !== undefined) formData.append('collectionName', payload.collectionName)
@@ -547,7 +600,34 @@ export const productService = {
           },
         },
       )
-      return mapBackendProduct(data.product)
+      const updated = mapBackendProduct(data.product)
+      if (payload.productType !== undefined) {
+        try {
+          const raw = window.localStorage.getItem('wearaah_product_types_v1')
+          const map = raw ? (JSON.parse(raw) as Record<string, string>) : {}
+          if (payload.productType.trim()) {
+            map[updated.id] = payload.productType.trim()
+          } else {
+            delete map[updated.id]
+          }
+          window.localStorage.setItem('wearaah_product_types_v1', JSON.stringify(map))
+        } catch {
+          // Ignore storage errors
+        }
+        updated.productType = payload.productType.trim() || undefined
+      }
+      if (payload.collectionName !== undefined) {
+        try {
+          const rawCol = window.localStorage.getItem('wearaah_product_collections_v1')
+          const colMap = rawCol ? (JSON.parse(rawCol) as Record<string, string>) : {}
+          colMap[updated.id] = payload.collectionName
+          window.localStorage.setItem('wearaah_product_collections_v1', JSON.stringify(colMap))
+        } catch {
+          // Ignore storage errors
+        }
+        updated.collectionName = payload.collectionName
+      }
+      return updated
     } catch (error) {
       throw new Error(extractError(error, 'Failed to update product'))
     }

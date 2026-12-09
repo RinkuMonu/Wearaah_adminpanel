@@ -85,6 +85,7 @@ export interface ProductSubCategory {
   slug: string
   categoryId: string
   categoryName: string
+  productType?: string
   subCategoryId?: string
   sizeType: SubCategorySizeType
   wearType: SubCategoryWearType
@@ -117,6 +118,7 @@ export interface Product {
   sku: string
   categoryId: string
   categoryName: string
+  productType?: string
   subCategoryId?: string
   brandId?: string
   brandName?: string
@@ -457,6 +459,17 @@ export interface StorefrontBanner {
   endDate?: string
   enabled: boolean
   status: BannerStatus
+  updatedAt: string
+}
+
+export type NavbarMenuBannerKey = 'mens' | 'new-arrivals' | 'sale'
+
+export interface NavbarMenuBanner {
+  id: string
+  key: NavbarMenuBannerKey
+  title: string
+  image: string
+  enabled: boolean
   updatedAt: string
 }
 

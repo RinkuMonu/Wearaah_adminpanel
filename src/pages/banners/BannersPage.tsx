@@ -27,6 +27,7 @@ import {
 } from '@/components/common'
 import { useDebounce } from '@/hooks/useDebounce'
 import { BannerPreviewModal } from '@/pages/banners/BannerPreviewModal'
+import { NavbarMenuBannersSection } from '@/pages/banners/NavbarMenuBannersSection'
 import { BANNER_TYPE_LABELS, PLACEMENT_LABELS, PLACEMENT_OPTIONS } from '@/pages/banners/bannerUtils'
 import { bannerService } from '@/services/bannerService'
 import { useToastStore } from '@/store/useToastStore'
@@ -389,6 +390,9 @@ export function BannersPage() {
           </div>
         )}
       </Card>
+
+      {/* Navbar Menu Banners */}
+      <NavbarMenuBannersSection />
 
       {/* Preview Modal */}
       <BannerPreviewModal
