@@ -8,6 +8,9 @@ import type {
   ProductCollection,
   ProductColorVariant,
   ProductStatus,
+  ProductSubCategory,
+  SubCategorySizeType,
+  SubCategoryWearType,
 } from '@/types'
 
 const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '')
@@ -101,6 +104,7 @@ export interface CreateProductPayload {
   brandId: string
   categoryId: string
   subCategoryId?: string
+  productType?: string
   hsnCode?: string
   gender: string
   status: 'pending' | 'draft'
@@ -140,7 +144,13 @@ interface BackendProduct {
   brand?: string
   category?: string
   categoryName?: string
+  productType?: string
   productImage?: string[]
+  productVideo?: {
+    url?: string
+    originalName?: string
+    uploadedAt?: string
+  } | null
   colorVariants?: Array<{
     _id?: string
     colorName?: string
@@ -168,7 +178,7 @@ interface BackendProduct {
   isTrending?: boolean
   isBestSelling?: boolean
   isTopCategory?: boolean
-  isFiftyPercentOff?: boolean
+  isFiftyPercentDiscount?: boolean
   createdAt?: string
   updatedAt?: string
 }
@@ -255,6 +265,24 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
     (typeof p.brandId === 'object' && p.brandId !== null ? toText(p.brandId.name) : '') ||
     ''
 
+  const PRODUCT_TYPE_STORAGE_KEY = 'wearaah_product_types_v1'
+  let storedProductType: string | undefined
+  let storedCollectionName: string | undefined
+  try {
+    const raw = window.localStorage.getItem(PRODUCT_TYPE_STORAGE_KEY)
+    if (raw) {
+      const map = JSON.parse(raw) as Record<string, string>
+      storedProductType = map[p._id]
+    }
+    const rawCol = window.localStorage.getItem('wearaah_product_collections_v1')
+    if (rawCol) {
+      const colMap = JSON.parse(rawCol) as Record<string, string>
+      storedCollectionName = colMap[p._id]
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
   return {
     id: p._id,
     name: toText(p.name) || 'Untitled Product',
@@ -262,6 +290,7 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
     sku: toText(p.sku) || toText(variants[0]?.sku) || toText(p.hsnCode) || p._id.slice(-6).toUpperCase(),
     categoryId: catId,
     categoryName: catName,
+    productType: toText(p.productType) || storedProductType || undefined,
     brandId: brandId || undefined,
     brandName: brandName || undefined,
     gender: Array.isArray(p.gender) ? p.gender[0] : p.gender,
@@ -269,13 +298,13 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
       typeof p.collectionId === 'object' && p.collectionId
         ? p.collectionId._id
         : toText(p.collectionId) || undefined,
-    collectionName: toText(p.collectionName),
+    collectionName: storedCollectionName ?? toText(p.collectionName),
     isNewArrival: p.isNewArrival ?? true,
     isTopRated: p.isTopRated ?? false,
     isTrending: p.isTrending ?? false,
     isBestSelling: p.isBestSelling ?? false,
     isTopCategory: p.isTopCategory ?? false,
-    isFiftyPercentOff: p.isFiftyPercentOff ?? false,
+    isFiftyPercentDiscount: p.isFiftyPercentDiscount ?? false,
     description: toText(p.description),
     price,
     compareAtPrice,
@@ -284,6 +313,13 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
     lowStockThreshold: Number(p.lowStockThreshold ?? 10),
     status: mapBackendProductStatus(p, totalStock),
     images: primaryImages,
+    productVideo: p.productVideo?.url
+      ? {
+          url: resolveMediaUrl(p.productVideo.url),
+          originalName: p.productVideo.originalName,
+          uploadedAt: p.productVideo.uploadedAt,
+        }
+      : null,
     colorVariants,
     variants,
     tags: p.keywords ?? [],
@@ -403,12 +439,15 @@ export const productService = {
         if (payload.collectionName) {
           formData.append('collectionName', payload.collectionName)
         }
+        if (payload.productType?.trim()) {
+          formData.append('productType', payload.productType.trim())
+        }
         formData.append('isNewArrival', String(payload.isNewArrival ?? true))
         formData.append('isTopRated', String(payload.isTopRated ?? false))
         formData.append('isTrending', String(payload.isTrending ?? false))
         formData.append('isBestSelling', String(payload.isBestSelling ?? false))
         formData.append('isTopCategory', String(payload.isTopCategory ?? false))
-        formData.append('isFiftyPercentOff', String(payload.isFiftyPercentOff ?? false))
+        formData.append('isFiftyPercentDiscount', String(payload.isFiftyPercentDiscount ?? false))
         formData.append('sellingPrice', String(payload.price))
         if (payload.compareAtPrice && payload.compareAtPrice > 0) {
           formData.append('mrp', String(payload.compareAtPrice))
@@ -441,6 +480,9 @@ export const productService = {
         formData.append('brandId', payload.brandId)
         if (payload.subCategoryId) {
           formData.append('subCategoryId', payload.subCategoryId)
+        }
+        if (payload.productType?.trim()) {
+          formData.append('productType', payload.productType.trim())
         }
         if (payload.hsnCode?.trim()) {
           formData.append('hsnCode', payload.hsnCode.trim())
@@ -482,7 +524,32 @@ export const productService = {
           }
         },
       })
-      return mapBackendProduct(data.product)
+      const created = mapBackendProduct(data.product)
+      const submittedType = 'productType' in payload ? payload.productType : undefined
+      if (submittedType?.trim()) {
+        try {
+          const raw = window.localStorage.getItem('wearaah_product_types_v1')
+          const map = raw ? (JSON.parse(raw) as Record<string, string>) : {}
+          map[created.id] = submittedType.trim()
+          window.localStorage.setItem('wearaah_product_types_v1', JSON.stringify(map))
+        } catch {
+          // Ignore storage errors
+        }
+        created.productType = submittedType.trim()
+      }
+      const submittedCollection = 'collectionName' in payload ? payload.collectionName : undefined
+      if (submittedCollection !== undefined) {
+        try {
+          const rawCol = window.localStorage.getItem('wearaah_product_collections_v1')
+          const colMap = rawCol ? (JSON.parse(rawCol) as Record<string, string>) : {}
+          colMap[created.id] = submittedCollection
+          window.localStorage.setItem('wearaah_product_collections_v1', JSON.stringify(colMap))
+        } catch {
+          // Ignore storage errors
+        }
+        created.collectionName = submittedCollection
+      }
+      return created
     } catch (error) {
       throw new Error(extractError(error, 'Failed to create product'))
     }
@@ -499,6 +566,8 @@ export const productService = {
       if (payload.description !== undefined) formData.append('description', payload.description)
       if (payload.brandId !== undefined) formData.append('brandId', payload.brandId)
       if (payload.categoryId !== undefined) formData.append('categoryId', payload.categoryId)
+      if (payload.subCategoryId !== undefined) formData.append('subCategoryId', payload.subCategoryId)
+      if (payload.productType !== undefined) formData.append('productType', payload.productType)
       if (payload.gender !== undefined) formData.append('gender', payload.gender)
       if (payload.collectionId !== undefined) formData.append('collectionId', payload.collectionId)
       if (payload.collectionName !== undefined) formData.append('collectionName', payload.collectionName)
@@ -507,7 +576,9 @@ export const productService = {
       if (payload.isTrending !== undefined) formData.append('isTrending', String(payload.isTrending))
       if (payload.isBestSelling !== undefined) formData.append('isBestSelling', String(payload.isBestSelling))
       if (payload.isTopCategory !== undefined) formData.append('isTopCategory', String(payload.isTopCategory))
-      if (payload.isFiftyPercentOff !== undefined) formData.append('isFiftyPercentOff', String(payload.isFiftyPercentOff))
+      if (payload.isFiftyPercentDiscount !== undefined) {
+        formData.append('isFiftyPercentDiscount', String(payload.isFiftyPercentDiscount))
+      }
       if (payload.status !== undefined) formData.append('status', payload.status)
       if (payload.lowStockThreshold !== undefined) {
         formData.append('lowStockThreshold', String(payload.lowStockThreshold))
@@ -529,7 +600,34 @@ export const productService = {
           },
         },
       )
-      return mapBackendProduct(data.product)
+      const updated = mapBackendProduct(data.product)
+      if (payload.productType !== undefined) {
+        try {
+          const raw = window.localStorage.getItem('wearaah_product_types_v1')
+          const map = raw ? (JSON.parse(raw) as Record<string, string>) : {}
+          if (payload.productType.trim()) {
+            map[updated.id] = payload.productType.trim()
+          } else {
+            delete map[updated.id]
+          }
+          window.localStorage.setItem('wearaah_product_types_v1', JSON.stringify(map))
+        } catch {
+          // Ignore storage errors
+        }
+        updated.productType = payload.productType.trim() || undefined
+      }
+      if (payload.collectionName !== undefined) {
+        try {
+          const rawCol = window.localStorage.getItem('wearaah_product_collections_v1')
+          const colMap = rawCol ? (JSON.parse(rawCol) as Record<string, string>) : {}
+          colMap[updated.id] = payload.collectionName
+          window.localStorage.setItem('wearaah_product_collections_v1', JSON.stringify(colMap))
+        } catch {
+          // Ignore storage errors
+        }
+        updated.collectionName = payload.collectionName
+      }
+      return updated
     } catch (error) {
       throw new Error(extractError(error, 'Failed to update product'))
     }
@@ -570,18 +668,48 @@ export const productService = {
         description?: string
         smallimage?: string
         showOnHome?: boolean
+        productCount?: number
         isActive?: boolean
       }>
     }>('/category', { params: { limit: 100 } })
 
-    return (data.categories ?? []).map((cat) => ({
+    const rawCategories = data.categories ?? []
+    const needsFallbackCount = rawCategories.some(
+      (cat) => typeof cat.productCount !== 'number',
+    )
+
+    const fallbackCountMap: Record<string, number> = {}
+    if (needsFallbackCount && rawCategories.length > 0) {
+      try {
+        const prodRes = await apiClient.get<{
+          success: boolean
+          products?: Array<{ categoryId?: string | { _id?: string } }>
+        }>('/product', { params: { page: 1, limit: 1000 } })
+        for (const p of prodRes.data.products ?? []) {
+          const cid =
+            typeof p.categoryId === 'object' && p.categoryId
+              ? p.categoryId._id
+              : p.categoryId
+          if (cid) {
+            fallbackCountMap[String(cid)] = (fallbackCountMap[String(cid)] ?? 0) + 1
+          }
+        }
+      } catch {
+        // Ignore fallback error and use 0
+      }
+    }
+
+    return rawCategories.map((cat) => ({
       id: cat._id,
       name: cat.name,
       slug: cat.slug || '',
       description: cat.description || '',
       imageUrl: cat.smallimage ? resolveMediaUrl(cat.smallimage) : undefined,
       showOnHome: cat.showOnHome ?? true,
-      productCount: 0,
+      productCount:
+        typeof cat.productCount === 'number'
+          ? cat.productCount
+          : (fallbackCountMap[cat._id] ?? 0),
       status: cat.isActive === false ? 'hidden' : 'active',
     }))
   },
@@ -858,6 +986,229 @@ export const productService = {
       await apiClient.delete(`/collection/${id}`)
     } catch (error) {
       throw new Error(extractError(error, 'Failed to delete collection'))
+    }
+  },
+
+  async getProductVideo(productId: string): Promise<{
+    url: string
+    originalName?: string
+    uploadedAt?: string
+  } | null> {
+    try {
+      const { data } = await apiClient.get<{
+        success: boolean
+        productVideo?: {
+          url?: string
+          originalName?: string
+          uploadedAt?: string
+        } | null
+      }>(`/admin/video/products/${productId}/video`)
+      if (!data.productVideo?.url) return null
+      return {
+        url: resolveMediaUrl(data.productVideo.url),
+        originalName: data.productVideo.originalName,
+        uploadedAt: data.productVideo.uploadedAt,
+      }
+    } catch {
+      return null
+    }
+  },
+
+  async uploadProductVideo(
+    productId: string,
+    file: File,
+    onProgress?: (percent: number) => void,
+  ): Promise<{ url: string; originalName?: string; uploadedAt?: string }> {
+    try {
+      const formData = new FormData()
+      formData.append('video', file)
+      const { data } = await apiClient.post<{
+        success: boolean
+        productVideo: {
+          url: string
+          originalName?: string
+          uploadedAt?: string
+        }
+      }>(`/admin/video/products/${productId}/video`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 120000,
+        onUploadProgress: (evt) => {
+          if (onProgress && evt.total) {
+            onProgress(Math.round((evt.loaded * 100) / evt.total))
+          }
+        },
+      })
+      return {
+        url: resolveMediaUrl(data.productVideo.url),
+        originalName: data.productVideo.originalName,
+        uploadedAt: data.productVideo.uploadedAt,
+      }
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to upload product video'))
+    }
+  },
+
+  async deleteProductVideo(productId: string): Promise<void> {
+    try {
+      await apiClient.delete(`/admin/video/products/${productId}/video`)
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to delete product video'))
+    }
+  },
+
+  async listAllSubCategories(categoryId?: string): Promise<ProductSubCategory[]> {
+    const params: Record<string, unknown> = { limit: 200 }
+    if (categoryId && categoryId !== 'all') params.categoryId = categoryId
+    const { data } = await apiClient.get<{
+      success: boolean
+      categories?: Array<{
+        _id: string
+        name: string
+        slug?: string
+        categoryId?: string | { _id: string; name?: string }
+        sizeType?: SubCategorySizeType
+        wearType?: SubCategoryWearType
+        gender?: string[]
+        smallimage?: string
+        showOnHome?: boolean
+        displayOrder?: number
+        productCount?: number
+        isActive?: boolean
+      }>
+    }>('/subcategory', { params })
+
+    return (data.categories ?? []).map((sc) => ({
+      id: sc._id,
+      name: sc.name,
+      slug: sc.slug || '',
+      categoryId:
+        typeof sc.categoryId === 'object' && sc.categoryId
+          ? sc.categoryId._id
+          : toText(sc.categoryId),
+      categoryName:
+        typeof sc.categoryId === 'object' && sc.categoryId
+          ? toText(sc.categoryId.name)
+          : '',
+      sizeType: sc.sizeType || 'alpha',
+      wearType: sc.wearType || 'topwear',
+      gender: Array.isArray(sc.gender) && sc.gender.length > 0 ? sc.gender : ['Men'],
+      imageUrl: sc.smallimage ? resolveMediaUrl(sc.smallimage) : undefined,
+      showOnHome: sc.showOnHome ?? true,
+      displayOrder: sc.displayOrder ?? 0,
+      productCount: sc.productCount ?? 0,
+      status: sc.isActive === false ? 'hidden' : 'active',
+    }))
+  },
+
+  async createSubCategory(payload: {
+    name: string
+    categoryId: string
+    sizeType?: SubCategorySizeType
+    wearType?: SubCategoryWearType
+    gender?: string[]
+    showOnHome?: boolean
+    imageFile?: File | null
+  }): Promise<ProductSubCategory> {
+    try {
+      const formData = new FormData()
+      formData.append('name', payload.name)
+      formData.append('categoryId', payload.categoryId)
+      formData.append('sizeType', payload.sizeType || 'alpha')
+      formData.append('wearType', payload.wearType || 'topwear')
+      formData.append('gender', JSON.stringify(payload.gender?.length ? payload.gender : ['Men']))
+      formData.append('showOnHome', String(payload.showOnHome ?? true))
+      if (payload.imageFile) {
+        formData.append('smallimage', payload.imageFile)
+      }
+
+      const { data } = await apiClient.post<{
+        success: boolean
+        subCategory: {
+          _id: string
+          name: string
+          slug?: string
+          categoryId?: string
+          sizeType?: SubCategorySizeType
+          wearType?: SubCategoryWearType
+          gender?: string[]
+          smallimage?: string
+          showOnHome?: boolean
+          displayOrder?: number
+          isActive?: boolean
+        }
+      }>('/subcategory', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      const sc = data.subCategory
+      return {
+        id: sc._id,
+        name: sc.name,
+        slug: sc.slug || '',
+        categoryId: sc.categoryId || payload.categoryId,
+        categoryName: '',
+        sizeType: sc.sizeType || payload.sizeType || 'alpha',
+        wearType: sc.wearType || payload.wearType || 'topwear',
+        gender: sc.gender || ['Men'],
+        imageUrl: sc.smallimage ? resolveMediaUrl(sc.smallimage) : undefined,
+        showOnHome: sc.showOnHome ?? true,
+        displayOrder: sc.displayOrder ?? 1,
+        productCount: 0,
+        status: sc.isActive === false ? 'hidden' : 'active',
+      }
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to create subcategory'))
+    }
+  },
+
+  async updateSubCategory(
+    id: string,
+    payload: {
+      name?: string
+      categoryId?: string
+      sizeType?: SubCategorySizeType
+      wearType?: SubCategoryWearType
+      showOnHome?: boolean
+      status?: 'active' | 'hidden'
+      imageFile?: File | null
+    },
+  ): Promise<void> {
+    try {
+      const formData = new FormData()
+      if (payload.name !== undefined) formData.append('name', payload.name)
+      if (payload.categoryId !== undefined) formData.append('categoryId', payload.categoryId)
+      if (payload.sizeType !== undefined) formData.append('sizeType', payload.sizeType)
+      if (payload.wearType !== undefined) formData.append('wearType', payload.wearType)
+      if (payload.showOnHome !== undefined) formData.append('showOnHome', String(payload.showOnHome))
+      if (payload.status !== undefined) formData.append('isActive', String(payload.status === 'active'))
+      if (payload.imageFile) formData.append('smallimage', payload.imageFile)
+
+      await apiClient.put(`/subcategory/${id}`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to update subcategory'))
+    }
+  },
+
+  async deleteSubCategory(id: string): Promise<void> {
+    try {
+      await apiClient.delete(`/subcategory/${id}`)
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to delete subcategory'))
+    }
+  },
+
+  async seedSubCategories(): Promise<{ createdCount: number; total: number; message: string }> {
+    try {
+      const { data } = await apiClient.post<{
+        success: boolean
+        createdCount: number
+        total: number
+        message: string
+      }>('/subcategory/seed')
+      return data
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to sync catalog subcategories'))
     }
   },
 }

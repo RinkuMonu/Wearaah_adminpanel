@@ -1,6 +1,39 @@
 import { apiClient } from '@/services/apiClient'
 import { productService, resolveMediaUrl } from '@/services/productService'
-import type { BannerPlacement, BannerStatus, BannerType, StorefrontBanner } from '@/types'
+import type {
+  BannerPlacement,
+  BannerStatus,
+  BannerType,
+  NavbarMenuBanner,
+  NavbarMenuBannerKey,
+  StorefrontBanner,
+} from '@/types'
+
+const NAVBAR_MENU_POSITION_MAP: Record<NavbarMenuBannerKey, string> = {
+  mens: 'navbar-mens',
+  'new-arrivals': 'navbar-new-arrivals',
+  sale: 'navbar-sale',
+}
+
+const POSITION_TO_NAVBAR_KEY: Record<string, NavbarMenuBannerKey> = {
+  'navbar-mens': 'mens',
+  'navbar-new-arrivals': 'new-arrivals',
+  'navbar-sale': 'sale',
+}
+
+const NAVBAR_POSITIONS_SET = new Set(Object.values(NAVBAR_MENU_POSITION_MAP))
+
+function mapNavbarBanner(b: BackendBanner, key: NavbarMenuBannerKey): NavbarMenuBanner {
+  const rawImg = Array.isArray(b.images) ? b.images[0] : b.images
+  return {
+    id: b._id,
+    key,
+    title: b.bannerName || 'Navbar Menu Banner',
+    image: resolveMediaUrl(rawImg),
+    enabled: b.isActive ?? true,
+    updatedAt: b.updatedAt || b.createdAt || new Date().toISOString(),
+  }
+}
 
 export function computeBannerStatus(
   enabled: boolean,
@@ -106,7 +139,86 @@ export const bannerService = {
       '/banner/admin/all',
       { params: { limit: 100 } },
     )
-    return (data.banners ?? []).map(mapBanner).sort((a, b) => a.displayOrder - b.displayOrder)
+    return (data.banners ?? [])
+      .filter((b) => !NAVBAR_POSITIONS_SET.has(b.position || ''))
+      .map(mapBanner)
+      .sort((a, b) => a.displayOrder - b.displayOrder)
+  },
+
+  async listNavbarBanners(): Promise<Record<NavbarMenuBannerKey, NavbarMenuBanner | null>> {
+    const { data } = await apiClient.get<{ success: boolean; banners?: BackendBanner[] }>(
+      '/banner/admin/all',
+      { params: { limit: 100 } },
+    )
+    const result: Record<NavbarMenuBannerKey, NavbarMenuBanner | null> = {
+      mens: null,
+      'new-arrivals': null,
+      sale: null,
+    }
+    for (const banner of data.banners ?? []) {
+      const key = POSITION_TO_NAVBAR_KEY[banner.position || '']
+      if (key && !result[key]) {
+        result[key] = mapNavbarBanner(banner, key)
+      }
+    }
+    return result
+  },
+
+  async saveNavbarBanner(payload: {
+    key: NavbarMenuBannerKey
+    title: string
+    imageFile?: File | null
+    imageUrl?: string
+    enabled: boolean
+    existingId?: string
+  }): Promise<NavbarMenuBanner | null> {
+    if (payload.existingId && !payload.imageFile && !payload.imageUrl) {
+      await apiClient.delete(`/banner/${payload.existingId}`)
+      return null
+    }
+
+    const position = NAVBAR_MENU_POSITION_MAP[payload.key]
+    const formData = new FormData()
+    formData.append('bannerName', payload.title)
+    formData.append('position', position)
+    formData.append('deviceType', 'desktop')
+    formData.append('isActive', String(payload.enabled))
+    formData.append('displayOrder', '0')
+
+    if (payload.imageFile) {
+      formData.append('image', payload.imageFile)
+    } else if (payload.imageUrl && !payload.existingId) {
+      formData.append('imageUrl', payload.imageUrl)
+    }
+
+    if (payload.existingId) {
+      const { data } = await apiClient.put<{ success: boolean; banner: BackendBanner }>(
+        `/banner/${payload.existingId}`,
+        formData,
+        { headers: { 'Content-Type': 'multipart/form-data' } },
+      )
+      return mapNavbarBanner(data.banner, payload.key)
+    }
+
+    if (!payload.imageFile && !payload.imageUrl) {
+      throw new Error('Please upload an image before saving.')
+    }
+
+    const { data } = await apiClient.post<{ success: boolean; banner: BackendBanner }>(
+      '/banner',
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    )
+    return mapNavbarBanner(data.banner, payload.key)
+  },
+
+  async toggleNavbarBannerStatus(id: string, enabled: boolean): Promise<NavbarMenuBanner> {
+    const { data } = await apiClient.patch<{ success: boolean; banner: BackendBanner }>(
+      `/banner/${id}/status`,
+      { isActive: enabled },
+    )
+    const key = POSITION_TO_NAVBAR_KEY[data.banner.position || ''] ?? 'mens'
+    return mapNavbarBanner(data.banner, key)
   },
 
   async getById(id: string): Promise<StorefrontBanner | undefined> {

@@ -15,6 +15,8 @@ export interface NavItem {
     | 'Star'
     | 'Image'
     | 'Layers'
+    | 'Video'
+    | 'Flame'
   badge?: string
 }
 
@@ -35,6 +37,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     title: 'Commerce',
     items: [
       { label: 'Products', path: '/products', iconName: 'Package' },
+      { label: 'Product Videos', path: '/products/videos', iconName: 'Video' },
       { label: 'Orders', path: '/orders', iconName: 'ShoppingCart', badge: '6' },
       { label: 'Customers', path: '/customers', iconName: 'Users' },
       { label: 'Reviews & Ratings', path: '/reviews', iconName: 'Star' },
@@ -47,6 +50,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     title: 'Storefront',
     items: [
       { label: 'Banners', path: '/banners', iconName: 'Image' },
+      { label: 'Festival Offer', path: '/festival-offer', iconName: 'Flame' },
       { label: 'Product Combos', path: '/combos', iconName: 'Layers' },
     ],
   },
@@ -65,7 +69,10 @@ export const ROUTE_LABELS: Record<string, string> = {
   new: 'Add Product',
   edit: 'Edit Product',
   categories: 'Categories',
+  subcategories: 'Subcategories',
   collections: 'Collections',
+  videos: 'Product Videos',
+  'video-upload': 'Upload Video',
   orders: 'Orders',
   customers: 'Customers',
   reviews: 'Reviews & Ratings',
@@ -73,6 +80,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   coupons: 'Coupons & Discounts',
   payments: 'Payments',
   banners: 'Banner Management',
+  'festival-offer': 'Festival Offer',
   combos: 'Product Combos',
   reports: 'Reports & Analytics',
   staff: 'Staff & Roles',

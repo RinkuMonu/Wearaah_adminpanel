@@ -9,6 +9,7 @@ import { LoginPage } from '@/pages/auth/LoginPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { CouponsPage } from '@/pages/coupons/CouponsPage'
 import { CombosPage } from '@/pages/combos/CombosPage'
+import { FestivalOfferPage } from '@/pages/offers/FestivalOfferPage'
 import { CustomerDetailPage } from '@/pages/customers/CustomerDetailPage'
 import { CustomersListPage } from '@/pages/customers/CustomersListPage'
 import { DashboardPage } from '@/pages/dashboard/DashboardPage'
@@ -18,8 +19,10 @@ import { OrdersListPage } from '@/pages/orders/OrdersListPage'
 import { PaymentsPage } from '@/pages/payments/PaymentsPage'
 import { CategoriesPage } from '@/pages/products/CategoriesPage'
 import { CollectionsPage } from '@/pages/products/CollectionsPage'
+import { SubCategoriesPage } from '@/pages/products/SubCategoriesPage'
 import { ProductDetailPage } from '@/pages/products/ProductDetailPage'
 import { ProductFormPage } from '@/pages/products/ProductFormPage'
+import { ProductVideosPage } from '@/pages/products/ProductVideosPage'
 import { ProductVideoUploadPage } from '@/pages/products/ProductVideoUploadPage'
 import { ProductsListPage } from '@/pages/products/ProductsListPage'
 import { ReportsPage } from '@/pages/reports/ReportsPage'
@@ -61,8 +64,10 @@ export function AppRouter() {
         {/* Products */}
         <Route path="products" element={<ProductsListPage />} />
         <Route path="products/new" element={<ProductFormPage />} />
+        <Route path="products/videos" element={<ProductVideosPage />} />
         <Route path="products/video-upload" element={<ProductVideoUploadPage />} />
         <Route path="products/categories" element={<CategoriesPage />} />
+        <Route path="products/subcategories" element={<SubCategoriesPage />} />
         <Route path="products/collections" element={<CollectionsPage />} />
         <Route path="products/:id" element={<ProductDetailPage />} />
         <Route path="products/:id/edit" element={<ProductFormPage />} />
@@ -82,6 +87,7 @@ export function AppRouter() {
         <Route path="banners" element={<BannersPage />} />
         <Route path="banners/new" element={<BannerFormPage />} />
         <Route path="banners/:id/edit" element={<BannerFormPage />} />
+        <Route path="festival-offer" element={<FestivalOfferPage />} />
         <Route path="combos" element={<CombosPage />} />
 
         {/* Operations */}

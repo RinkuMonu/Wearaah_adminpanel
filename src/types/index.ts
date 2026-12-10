@@ -76,6 +76,27 @@ export interface ProductCategory {
   status: 'active' | 'hidden'
 }
 
+export type SubCategorySizeType = 'alpha' | 'numeric' | 'free'
+export type SubCategoryWearType = 'topwear' | 'bottomwear' | 'fullwear' | 'innerwear'
+
+export interface ProductSubCategory {
+  id: string
+  name: string
+  slug: string
+  categoryId: string
+  categoryName: string
+  productType?: string
+  subCategoryId?: string
+  sizeType: SubCategorySizeType
+  wearType: SubCategoryWearType
+  gender: string[]
+  imageUrl?: string
+  showOnHome?: boolean
+  displayOrder: number
+  productCount: number
+  status: 'active' | 'hidden'
+}
+
 export type CollectionSeason = 'summer' | 'winter' | 'all'
 
 export interface ProductCollection {
@@ -97,6 +118,8 @@ export interface Product {
   sku: string
   categoryId: string
   categoryName: string
+  productType?: string
+  subCategoryId?: string
   brandId?: string
   brandName?: string
   gender?: string
@@ -107,7 +130,7 @@ export interface Product {
   isTrending?: boolean
   isBestSelling?: boolean
   isTopCategory?: boolean
-  isFiftyPercentOff?: boolean
+  isFiftyPercentDiscount?: boolean
   description: string
   price: number
   compareAtPrice?: number
@@ -117,6 +140,11 @@ export interface Product {
   lowStockThreshold: number
   status: ProductStatus
   images: string[]
+  productVideo?: {
+    url: string
+    originalName?: string
+    uploadedAt?: string
+  } | null
   colorVariants?: ProductColorVariant[]
   sizes?: string[]
   variants: ProductVariant[]
@@ -431,6 +459,17 @@ export interface StorefrontBanner {
   endDate?: string
   enabled: boolean
   status: BannerStatus
+  updatedAt: string
+}
+
+export type NavbarMenuBannerKey = 'mens' | 'new-arrivals' | 'sale'
+
+export interface NavbarMenuBanner {
+  id: string
+  key: NavbarMenuBannerKey
+  title: string
+  image: string
+  enabled: boolean
   updatedAt: string
 }
 

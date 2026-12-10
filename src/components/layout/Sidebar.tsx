@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  Flame,
   Image as ImageIcon,
   Layers,
   LayoutDashboard,
@@ -13,6 +14,7 @@ import {
   Star,
   TicketPercent,
   Users,
+  Video,
   Warehouse,
   X,
 } from 'lucide-react'
@@ -35,6 +37,8 @@ const ICON_MAP: Record<NavItem['iconName'], typeof LayoutDashboard> = {
   Star,
   Image: ImageIcon,
   Layers,
+  Video,
+  Flame,
 }
 
 function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
