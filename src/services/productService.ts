@@ -350,20 +350,16 @@ export const productService = {
     if (search.trim()) query.search = search.trim()
     if (categoryId && categoryId !== 'all') query.category = categoryId
 
-    const [prodRes, categories] = await Promise.all([
-      apiClient.get<{
-        success: boolean
-        count?: number
-        totalProducts?: number
-        currentPage?: number
-        totalPages?: number
-        products?: BackendProduct[]
-      }>('/product', { params: query }),
-      this.listCategories().catch(() => [] as ProductCategory[]),
-    ])
+    const prodRes = await apiClient.get<{
+      success: boolean
+      count?: number
+      totalProducts?: number
+      currentPage?: number
+      totalPages?: number
+      products?: BackendProduct[]
+    }>('/product', { params: query })
 
-    const categoryMap = new Map(categories.map((c) => [c.id, c.name]))
-    let items = (prodRes.data.products ?? []).map((p) => mapBackendProduct(p, categoryMap))
+    let items = (prodRes.data.products ?? []).map((p) => mapBackendProduct(p))
 
     if (status !== 'all') {
       items = items.filter((p) => p.status === status)

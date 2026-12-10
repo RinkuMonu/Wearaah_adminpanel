@@ -303,13 +303,20 @@ export interface PaymentTransaction {
   orderId: string
   orderNumber: string
   customerName: string
+  customerEmail?: string
+  itemsCount?: number
+  productsSummary?: string
   amount: number
+  gatewayAmount?: number
   fee: number
   netAmount: number
   currency: string
-  method: 'Visa •••• 4242' | 'Mastercard •••• 8819' | 'Apple Pay' | 'PayPal' | 'UPI'
-  gateway: 'Stripe' | 'Razorpay' | 'PayPal'
+  method: string
+  gateway: string
   status: TransactionStatus
+  responseCode?: string
+  responseMessage?: string
+  paidAt?: string | null
   createdAt: string
 }
 
