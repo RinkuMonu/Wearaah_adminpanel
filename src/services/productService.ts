@@ -167,6 +167,8 @@ interface BackendProduct {
   isTopRated?: boolean
   isTrending?: boolean
   isBestSelling?: boolean
+  isTopCategory?: boolean
+  isFiftyPercentOff?: boolean
   createdAt?: string
   updatedAt?: string
 }
@@ -272,6 +274,8 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
     isTopRated: p.isTopRated ?? false,
     isTrending: p.isTrending ?? false,
     isBestSelling: p.isBestSelling ?? false,
+    isTopCategory: p.isTopCategory ?? false,
+    isFiftyPercentOff: p.isFiftyPercentOff ?? false,
     description: toText(p.description),
     price,
     compareAtPrice,
@@ -403,6 +407,8 @@ export const productService = {
         formData.append('isTopRated', String(payload.isTopRated ?? false))
         formData.append('isTrending', String(payload.isTrending ?? false))
         formData.append('isBestSelling', String(payload.isBestSelling ?? false))
+        formData.append('isTopCategory', String(payload.isTopCategory ?? false))
+        formData.append('isFiftyPercentOff', String(payload.isFiftyPercentOff ?? false))
         formData.append('sellingPrice', String(payload.price))
         if (payload.compareAtPrice && payload.compareAtPrice > 0) {
           formData.append('mrp', String(payload.compareAtPrice))
@@ -500,6 +506,8 @@ export const productService = {
       if (payload.isTopRated !== undefined) formData.append('isTopRated', String(payload.isTopRated))
       if (payload.isTrending !== undefined) formData.append('isTrending', String(payload.isTrending))
       if (payload.isBestSelling !== undefined) formData.append('isBestSelling', String(payload.isBestSelling))
+      if (payload.isTopCategory !== undefined) formData.append('isTopCategory', String(payload.isTopCategory))
+      if (payload.isFiftyPercentOff !== undefined) formData.append('isFiftyPercentOff', String(payload.isFiftyPercentOff))
       if (payload.status !== undefined) formData.append('status', payload.status)
       if (payload.lowStockThreshold !== undefined) {
         formData.append('lowStockThreshold', String(payload.lowStockThreshold))

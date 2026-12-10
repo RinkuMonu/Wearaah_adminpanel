@@ -106,6 +106,8 @@ export interface Product {
   isTopRated?: boolean
   isTrending?: boolean
   isBestSelling?: boolean
+  isTopCategory?: boolean
+  isFiftyPercentOff?: boolean
   description: string
   price: number
   compareAtPrice?: number

@@ -370,6 +370,16 @@ export function ProductDetailPage() {
                     Best Selling
                   </span>
                 )}
+                {product.isTopCategory && (
+                  <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-medium text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                    Top Categories
+                  </span>
+                )}
+                {product.isFiftyPercentOff && (
+                  <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-medium text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+                    50% Off
+                  </span>
+                )}
               </div>
 
               {/* Description */}
