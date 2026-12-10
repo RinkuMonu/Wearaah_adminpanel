@@ -1,6 +1,6 @@
+
 import { apiClient } from '@/services/apiClient'
-import { orderService } from '@/services/orderService'
-import { productService } from '@/services/productService'
+import { resolveMediaUrl } from '@/services/productService'
 import type {
   Coupon,
   CouponStatus,
@@ -20,24 +20,73 @@ import type {
 
 interface BackendDashboardResponse {
   success: boolean
-  stats?: {
-    totalRevenue?: number
-    totalOrders?: number
-    totalUsers?: number
-    totalProducts?: number
+  message?: string
+  filters?: {
+    period: string
+    startDate: string
+    endDate: string
   }
-  revenueSeries?: Array<{
-    _id?: string
-    label?: string
-    revenue?: number
-    orders?: number
-    profit?: number
-  }>
-  orderStatusBreakdown?: Array<{
-    _id?: string
-    status?: string
-    count?: number
-  }>
+  dashboard?: {
+    performance?: {
+      totalRevenue?: number
+      totalOrders?: number
+      totalCustomers?: number
+      activeProducts?: number
+      newCustomers?: number
+    }
+    orders?: {
+      total?: number
+      pending?: number
+      placed?: number
+      processing?: number
+      shipped?: number
+      delivered?: number
+      cancelled?: number
+      returned?: number
+    }
+    revenueChart?: Array<{
+      date?: string
+      label?: string
+      revenue?: number
+      orders?: number
+    }>
+    recentOrders?: Array<Record<string, any>>
+    topProducts?: Array<Record<string, any>>
+    lowStockAlerts?: Array<Record<string, any>>
+  }
+}
+
+function getNumber(value: unknown): number {
+  const number = Number(value ?? 0)
+  return Number.isFinite(number) ? number : 0
+}
+
+function getString(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback
+}
+
+function getId(value: any): string {
+  if (typeof value === 'string') return value
+  return value?._id || value?.id || ''
+}
+
+function getImages(value: any): string[] {
+  const images = value?.productImage || value?.images || value?.image || []
+
+  if (typeof images === 'string') {
+    const resolved = resolveMediaUrl(images)
+    return resolved ? [resolved] : []
+  }
+
+  if (!Array.isArray(images)) return []
+
+  return images
+    .map((image: any) =>
+      resolveMediaUrl(
+        typeof image === 'string' ? image : image?.url || image?.secure_url || '',
+      ),
+    )
+    .filter(Boolean)
 }
 
 interface BackendCoupon {
@@ -82,75 +131,145 @@ function mapCoupon(c: BackendCoupon): Coupon {
 
 export const dashboardService = {
   async getOverview(range: DateRangePreset) {
-    const [dashRes, productsResult, ordersResult] = await Promise.all([
-      apiClient.get<BackendDashboardResponse>('/admin/dashboard', {
-        params: { range },
-      }),
-      productService.list({ pageSize: 100 }),
-      orderService.list({ pageSize: 5 }),
-    ])
+    const { data } = await apiClient.get<BackendDashboardResponse>(
+      '/admin/dashboard',
+      {
+        params: { period: range },
+      },
+    )
 
-    const allProducts = productsResult.items
-    const stats = dashRes.data.stats ?? {}
-    const rawSeries = dashRes.data.revenueSeries ?? []
+    if (!data.success) {
+      throw new Error(data.message || 'Dashboard data could not be loaded')
+    }
 
-    const series: RevenuePoint[] = rawSeries.map((pt) => {
-      const revenue = Number(pt.revenue ?? 0)
+    const dashboard: NonNullable<BackendDashboardResponse['dashboard']> =
+      data.dashboard ?? {}
+    const performance = dashboard.performance ?? {}
+    const orders = dashboard.orders ?? {}
+
+    const series: RevenuePoint[] = (dashboard.revenueChart ?? []).map((item) => {
       return {
-        label: pt.label || pt._id || '',
-        revenue,
-        orders: Number(pt.orders ?? 0),
-        profit: pt.profit !== undefined ? Number(pt.profit) : Math.round(revenue * 0.35),
+        label: getString(item.date || item.label),
+        revenue: getNumber(item.revenue),
+        orders: getNumber(item.orders),
+        profit: 0,
       }
     })
 
-    const statusLabelMap: Record<string, { status: OrderStatus; label: string }> = {
-      pending: { status: 'pending', label: 'Pending' },
-      placed: { status: 'pending', label: 'Pending' },
-      confirmed: { status: 'processing', label: 'Processing' },
-      processing: { status: 'processing', label: 'Processing' },
-      packed: { status: 'processing', label: 'Processing' },
-      shipped: { status: 'shipped', label: 'Shipped' },
-      out_for_delivery: { status: 'shipped', label: 'Shipped' },
-      delivered: { status: 'delivered', label: 'Delivered' },
-      return_requested: { status: 'return_requested', label: 'Returns' },
-      returned: { status: 'return_requested', label: 'Returns' },
-    }
+    const orderStatusBreakdown = [
+      {
+        status: 'pending' as OrderStatus,
+        label: 'Pending',
+        count: getNumber(orders.pending) + getNumber(orders.placed),
+      },
+      {
+        status: 'processing' as OrderStatus,
+        label: 'Processing',
+        count: getNumber(orders.processing),
+      },
+      {
+        status: 'shipped' as OrderStatus,
+        label: 'Shipped',
+        count: getNumber(orders.shipped),
+      },
+      {
+        status: 'delivered' as OrderStatus,
+        label: 'Delivered',
+        count: getNumber(orders.delivered),
+      },
+      {
+        status: 'return_requested' as OrderStatus,
+        label: 'Returns',
+        count: getNumber(orders.returned),
+      },
+    ]
 
-    const breakdownMap = new Map<OrderStatus, { status: OrderStatus; label: string; count: number }>([
-      ['pending', { status: 'pending', label: 'Pending', count: 0 }],
-      ['processing', { status: 'processing', label: 'Processing', count: 0 }],
-      ['shipped', { status: 'shipped', label: 'Shipped', count: 0 }],
-      ['delivered', { status: 'delivered', label: 'Delivered', count: 0 }],
-      ['return_requested', { status: 'return_requested', label: 'Returns', count: 0 }],
-    ])
+    const recentOrders = (dashboard.recentOrders ?? []).map((order) => {
+      const customer = order.customerId || order.customer || {}
 
-    for (const row of dashRes.data.orderStatusBreakdown ?? []) {
-      const key = (row._id || row.status || '').toLowerCase()
-      const mapped = statusLabelMap[key]
-      if (mapped) {
-        const entry = breakdownMap.get(mapped.status)
-        if (entry) entry.count += Number(row.count ?? 0)
+      return {
+        id: getId(order),
+        orderNumber: getString(order.orderNumber, 'N/A'),
+        customerName: getString(customer.name, 'Customer'),
+        customerEmail: getString(customer.email),
+        createdAt: getString(order.createdAt),
+        status: getString(order.orderStatus || order.status, 'pending'),
+        total: getNumber(
+          order.finalAmoutAfterCoinDeliverycharges ?? order.totalAmount,
+        ),
       }
-    }
+    })
+
+    const topProducts = (dashboard.topProducts ?? []).map((product) => {
+      const salesCount = getNumber(
+        product.totalQuantity ?? product.totalSold ?? product.salesCount ?? product.quantity,
+      )
+
+      const totalRevenue = getNumber(
+        product.totalRevenue ?? product.revenue,
+      )
+
+      return {
+        id: getId(product.productId) || getId(product),
+        name: getString(
+          product.name || product.productName || product.productId?.name,
+          'Product',
+        ),
+        images: getImages(product.productId || product),
+        salesCount,
+        price: getNumber(
+          product.averagePrice ??
+          product.price ??
+          (salesCount > 0 ? totalRevenue / salesCount : 0),
+        ),
+      }
+    })
+
+    const lowStockProducts = (dashboard.lowStockAlerts ?? []).map((item) => {
+      const product = item.productId || item.product || item
+
+      return {
+        id: getId(product) || getId(item),
+        name: getString(
+          item.productName || product.name || item.name,
+          'Product',
+        ),
+        sku: getString(item.sku || product.sku, 'N/A'),
+        stock: getNumber(item.totalStock ?? item.stock ?? item.currentStock),
+        lowStockThreshold: getNumber(
+          item.lowStockThreshold ?? item.threshold ?? product.lowStockThreshold,
+        ),
+      }
+    })
 
     return {
       kpis: {
-        totalRevenue: Number(stats.totalRevenue ?? 0),
-        revenueDelta: 12.4,
-        totalOrders: Number(stats.totalOrders ?? ordersResult.total),
-        ordersDelta: 8.2,
-        totalCustomers: Number(stats.totalUsers ?? 0),
-        customersDelta: 6.5,
-        totalProducts: Number(stats.totalProducts ?? productsResult.total),
-        productsDelta: 4.0,
+        totalRevenue: getNumber(performance.totalRevenue),
+        totalOrders: getNumber(performance.totalOrders),
+        totalCustomers: getNumber(performance.totalCustomers),
+        totalProducts: getNumber(performance.activeProducts),
       },
       series,
-      recentOrders: ordersResult.items,
-      topProducts: [...allProducts].sort((a, b) => b.salesCount - a.salesCount).slice(0, 4),
-      lowStockProducts: allProducts.filter((p) => p.stock <= p.lowStockThreshold),
-      orderStatusBreakdown: Array.from(breakdownMap.values()),
+      recentOrders,
+      topProducts,
+      lowStockProducts,
+      orderStatusBreakdown,
     }
+  },
+
+  async getReports(
+    period: DateRangePreset,
+    startDate?: string,
+    endDate?: string,
+  ) {
+    const response = await apiClient.get('/admin/dashboard/reports', {
+      params: {
+        period,
+        ...(startDate && endDate ? { startDate, endDate } : {}),
+      },
+    })
+
+    return response.data
   },
 }
 
