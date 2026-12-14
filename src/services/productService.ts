@@ -1,3 +1,4 @@
+
 import axios from 'axios'
 import { API_BASE_URL, apiClient } from '@/services/apiClient'
 import type {
@@ -176,12 +177,32 @@ interface BackendProduct {
   updatedAt?: string
 }
 
-function mapBackendProductStatus(p: BackendProduct, totalStock: number): ProductStatus {
-  if (p.status === 'rejected' || p.isActive === false) return 'archived'
-  if (p.status === 'draft' || p.status === 'pending') return 'draft'
-  if ((p.variants && p.variants.length > 0 && totalStock <= 0) || (p.totalStock !== undefined && p.totalStock <= 0)) {
+/**
+ * Product status mapping:
+ * 1. Rejected / inactive products are archived.
+ * 2. Zero-stock products are out of stock.
+ * 3. Draft / pending products are drafts.
+ * 4. Remaining products are active.
+ */
+function mapBackendProductStatus(
+  p: BackendProduct,
+  totalStock: number,
+): ProductStatus {
+  if (p.status === 'rejected' || p.isActive === false) {
+    return 'archived'
+  }
+
+  if (
+    (p.variants && p.variants.length > 0 && totalStock <= 0) ||
+    (p.totalStock !== undefined && Number(p.totalStock) <= 0)
+  ) {
     return 'out_of_stock'
   }
+
+  if (p.status === 'draft' || p.status === 'pending') {
+    return 'draft'
+  }
+
   return 'active'
 }
 
@@ -200,10 +221,13 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
     typeof p.categoryId === 'object' && p.categoryId !== null
       ? p.categoryId._id || ''
       : p.categoryId || ''
+
   const catName =
     toText(p.categoryName) ||
     toText(p.category) ||
-    (typeof p.categoryId === 'object' && p.categoryId !== null ? toText(p.categoryId.name) : '') ||
+    (typeof p.categoryId === 'object' && p.categoryId !== null
+      ? toText(p.categoryId.name)
+      : '') ||
     categoryMap?.get(catId) ||
     'Uncategorized'
 
@@ -223,6 +247,7 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
     p.totalStock !== undefined
       ? Number(p.totalStock)
       : variants.reduce((sum, v) => sum + v.stock, 0)
+
   const price = Number(p.startingPrice ?? variants[0]?.price ?? 0)
   const compareAtPrice = Number(p.mrp ?? p.variants?.[0]?.pricing?.mrp ?? 0) || undefined
 
@@ -244,6 +269,7 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
 
   const defaultColor = colorVariants.find((c) => c.isDefault) ?? colorVariants[0]
   const fallbackImages = (p.productImage ?? []).map(resolveMediaUrl).filter(Boolean)
+
   const primaryImages =
     defaultColor && defaultColor.images.length > 0
       ? defaultColor.images.map((i) => i.url)
@@ -253,9 +279,12 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
     typeof p.brandId === 'object' && p.brandId !== null
       ? p.brandId._id || ''
       : p.brandId || ''
+
   const brandName =
     toText(p.brand) ||
-    (typeof p.brandId === 'object' && p.brandId !== null ? toText(p.brandId.name) : '') ||
+    (typeof p.brandId === 'object' && p.brandId !== null
+      ? toText(p.brandId.name)
+      : '') ||
     ''
 
   return {
@@ -287,10 +316,10 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
     images: primaryImages,
     productVideo: p.productVideo?.url
       ? {
-          url: resolveMediaUrl(p.productVideo.url),
-          originalName: p.productVideo.originalName,
-          uploadedAt: p.productVideo.uploadedAt,
-        }
+        url: resolveMediaUrl(p.productVideo.url),
+        originalName: p.productVideo.originalName,
+        uploadedAt: p.productVideo.uploadedAt,
+      }
       : null,
     colorVariants,
     variants,
@@ -304,21 +333,33 @@ function mapBackendProduct(p: BackendProduct, categoryMap?: Map<string, string>)
 
 function extractError(error: unknown, fallback: string): string {
   if (axios.isAxiosError(error)) {
-    const data = error.response?.data as { message?: string; error?: string } | undefined
+    const data = error.response?.data as
+      | { message?: string; error?: string }
+      | undefined
+
     if (data?.message) return data.message
     if (data?.error) return data.error
   }
+
   if (error instanceof Error && error.message) return error.message
   return fallback
 }
 
 export const productService = {
   async list(params: ProductQueryParams = {}): Promise<PaginatedResponse<Product>> {
-    const { search = '', categoryId = 'all', status = 'all', page = 1, pageSize = 8 } = params
+    const {
+      search = '',
+      categoryId = 'all',
+      status = 'all',
+      page = 1,
+      pageSize = 8,
+    } = params
+
     const query: Record<string, string | number> = {
-      page,
-      limit: pageSize,
+      page: 1,
+      limit: 1000,
     }
+
     if (search.trim()) query.search = search.trim()
     if (categoryId && categoryId !== 'all') query.category = categoryId
 
@@ -331,23 +372,30 @@ export const productService = {
         totalPages?: number
         products?: BackendProduct[]
       }>('/product', { params: query }),
+
       this.listCategories().catch(() => [] as ProductCategory[]),
     ])
 
     const categoryMap = new Map(categories.map((c) => [c.id, c.name]))
-    let items = (prodRes.data.products ?? []).map((p) => mapBackendProduct(p, categoryMap))
+
+    let items = (prodRes.data.products ?? []).map((p) =>
+      mapBackendProduct(p, categoryMap),
+    )
 
     if (status !== 'all') {
-      items = items.filter((p) => p.status === status)
+      items = items.filter((product) => product.status === status)
     }
 
-    const total = status !== 'all' ? items.length : Number(prodRes.data.totalProducts ?? prodRes.data.count ?? items.length)
-    const totalPages = Math.max(1, Number(prodRes.data.totalPages ?? Math.ceil(total / pageSize)))
+    const total = items.length
+    const totalPages = Math.max(1, Math.ceil(total / pageSize))
+    const safePage = Math.min(Math.max(1, page), totalPages)
+    const startIndex = (safePage - 1) * pageSize
+    const paginatedItems = items.slice(startIndex, startIndex + pageSize)
 
     return {
-      items,
+      items: paginatedItems,
       total,
-      page: Number(prodRes.data.currentPage ?? page),
+      page: safePage,
       pageSize,
       totalPages,
     }
@@ -360,15 +408,20 @@ export const productService = {
         product?: BackendProduct
         variants?: BackendVariant[]
         pricing?: { sellingPrice?: number; mrp?: number }
-      }>(`/product/${id}`, { params: { includeInactive: 'true' } })
+      }>(`/product/${id}`, {
+        params: { includeInactive: 'true' },
+      })
+
       const p = data.product ?? (data as unknown as BackendProduct)
       if (!p?._id) return undefined
+
       const merged: BackendProduct = {
         ...p,
         variants: p.variants?.length ? p.variants : data.variants,
         startingPrice: p.startingPrice ?? data.pricing?.sellingPrice,
         mrp: p.mrp ?? data.pricing?.mrp,
       }
+
       return mapBackendProduct(merged)
     } catch {
       return undefined
@@ -389,13 +442,16 @@ export const productService = {
 
       if (isLegacy) {
         let resolvedBrandId = payload.brandId
+
         if (!resolvedBrandId) {
           const brands = await productService.listBrands().catch(() => [])
           resolvedBrandId = brands[0]?.id
         }
+
         if (resolvedBrandId) {
           formData.append('brandId', resolvedBrandId)
         }
+
         formData.append('gender', payload.gender || 'Men')
         formData.append(
           'status',
@@ -405,34 +461,43 @@ export const productService = {
               ? 'active'
               : 'pending',
         )
+
         if (payload.collectionId) {
           formData.append('collectionId', payload.collectionId)
         }
         if (payload.collectionName) {
           formData.append('collectionName', payload.collectionName)
         }
+
         formData.append('isNewArrival', String(payload.isNewArrival ?? true))
         formData.append('isTopRated', String(payload.isTopRated ?? false))
         formData.append('isTrending', String(payload.isTrending ?? false))
         formData.append('isBestSelling', String(payload.isBestSelling ?? false))
         formData.append('sellingPrice', String(payload.price))
+
         if (payload.compareAtPrice && payload.compareAtPrice > 0) {
           formData.append('mrp', String(payload.compareAtPrice))
         }
+
         if (payload.costPerItem >= 0) {
           formData.append('costPrice', String(payload.costPerItem))
         }
+
         formData.append('stock', String(payload.stock))
         formData.append('lowStockThreshold', String(payload.lowStockThreshold))
+
         if (payload.sku?.trim()) {
           formData.append('sku', payload.sku.trim())
         }
+
         if (payload.sizes && payload.sizes.length > 0) {
           formData.append('sizes', JSON.stringify(payload.sizes))
         }
+
         if (payload.tags.length > 0) {
           formData.append('keywords', payload.tags.join(','))
         }
+
         if (payload.colorVariants && payload.colorVariants.length > 0) {
           appendColorVariantsToFormData(formData, payload.colorVariants)
         } else {
@@ -445,32 +510,43 @@ export const productService = {
         }
       } else {
         formData.append('brandId', payload.brandId)
+
         if (payload.subCategoryId) {
           formData.append('subCategoryId', payload.subCategoryId)
         }
+
         if (payload.hsnCode?.trim()) {
           formData.append('hsnCode', payload.hsnCode.trim())
         }
+
         formData.append('gender', payload.gender)
         formData.append('status', payload.status)
+
         if (payload.keywords?.trim()) {
           formData.append('keywords', payload.keywords.trim())
         }
+
         formData.append('sellingPrice', String(payload.sellingPrice))
+
         if (payload.mrp && payload.mrp > 0) {
           formData.append('mrp', String(payload.mrp))
         }
+
         if (payload.costPrice !== undefined && payload.costPrice >= 0) {
           formData.append('costPrice', String(payload.costPrice))
         }
+
         formData.append('stock', String(payload.stock))
         formData.append('lowStockThreshold', String(payload.lowStockThreshold))
+
         if (payload.sku?.trim()) {
           formData.append('sku', payload.sku.trim())
         }
+
         if (payload.sizes && payload.sizes.length > 0) {
           formData.append('sizes', JSON.stringify(payload.sizes))
         }
+
         for (const file of payload.files) {
           formData.append('productImage', file)
         }
@@ -488,6 +564,7 @@ export const productService = {
           }
         },
       })
+
       return mapBackendProduct(data.product)
     } catch (error) {
       throw new Error(extractError(error, 'Failed to create product'))
@@ -501,6 +578,7 @@ export const productService = {
   ): Promise<Product> {
     try {
       const formData = new FormData()
+
       if (payload.name !== undefined) formData.append('name', payload.name)
       if (payload.description !== undefined) formData.append('description', payload.description)
       if (payload.brandId !== undefined) formData.append('brandId', payload.brandId)
@@ -513,26 +591,31 @@ export const productService = {
       if (payload.isTrending !== undefined) formData.append('isTrending', String(payload.isTrending))
       if (payload.isBestSelling !== undefined) formData.append('isBestSelling', String(payload.isBestSelling))
       if (payload.status !== undefined) formData.append('status', payload.status)
+
       if (payload.lowStockThreshold !== undefined) {
         formData.append('lowStockThreshold', String(payload.lowStockThreshold))
       }
-      if (payload.tags !== undefined) formData.append('keywords', payload.tags.join(','))
+
+      if (payload.tags !== undefined) {
+        formData.append('keywords', payload.tags.join(','))
+      }
+
       if (payload.colorVariants !== undefined) {
         appendColorVariantsToFormData(formData, payload.colorVariants)
       }
 
-      const { data } = await apiClient.put<{ success: boolean; product: BackendProduct }>(
-        `/product/products/${id}`,
-        formData,
-        {
-          headers: { 'Content-Type': 'multipart/form-data' },
-          onUploadProgress: (evt) => {
-            if (onUploadProgress && evt.total) {
-              onUploadProgress(Math.round((evt.loaded * 100) / evt.total))
-            }
-          },
+      const { data } = await apiClient.put<{
+        success: boolean
+        product: BackendProduct
+      }>(`/product/products/${id}`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (evt) => {
+          if (onUploadProgress && evt.total) {
+            onUploadProgress(Math.round((evt.loaded * 100) / evt.total))
+          }
         },
-      )
+      })
+
       return mapBackendProduct(data.product)
     } catch (error) {
       throw new Error(extractError(error, 'Failed to update product'))
@@ -548,12 +631,28 @@ export const productService = {
   },
 
   async updateStatus(id: string, status: ProductStatus): Promise<void> {
-    const backendStatus =
-      status === 'active' ? 'approved' : status === 'archived' ? 'rejected' : 'draft'
-    await apiClient.put(`/product/admin/products/${id}`, {
-      status: backendStatus,
-      isActive: status !== 'archived',
-    })
+    try {
+      // Out of Stock is inventory-based.
+      // Use updateProduct so the backend can set all variant stocks to zero.
+      if (status === 'out_of_stock') {
+        await this.update(id, { status: 'out_of_stock' })
+        return
+      }
+
+      const backendStatus =
+        status === 'active'
+          ? 'approved'
+          : status === 'archived'
+            ? 'rejected'
+            : 'draft'
+
+      await apiClient.put(`/product/admin/products/${id}`, {
+        status: backendStatus,
+        isActive: status !== 'archived',
+      })
+    } catch (error) {
+      throw new Error(extractError(error, 'Failed to update product status'))
+    }
   },
 
   async bulkUpdateStatus(ids: string[], status: ProductStatus): Promise<void> {
@@ -580,28 +679,32 @@ export const productService = {
     }>('/category', { params: { limit: 100 } })
 
     const rawCategories = data.categories ?? []
+
     const needsFallbackCount = rawCategories.some(
       (cat) => typeof cat.productCount !== 'number',
     )
 
     const fallbackCountMap: Record<string, number> = {}
+
     if (needsFallbackCount && rawCategories.length > 0) {
       try {
         const prodRes = await apiClient.get<{
           success: boolean
           products?: Array<{ categoryId?: string | { _id?: string } }>
         }>('/product', { params: { page: 1, limit: 1000 } })
+
         for (const p of prodRes.data.products ?? []) {
           const cid =
             typeof p.categoryId === 'object' && p.categoryId
               ? p.categoryId._id
               : p.categoryId
+
           if (cid) {
             fallbackCountMap[String(cid)] = (fallbackCountMap[String(cid)] ?? 0) + 1
           }
         }
       } catch {
-        // Ignore fallback error and use 0
+        // Ignore fallback error and use 0.
       }
     }
 
@@ -630,6 +733,7 @@ export const productService = {
         success: boolean
         brand: { _id: string; name: string }
       }>('/brand/quick', payload)
+
       return { id: data.brand._id, name: data.brand.name }
     } catch (error) {
       throw new Error(extractError(error, 'Failed to create brand'))
@@ -646,6 +750,7 @@ export const productService = {
 
   async listSubCategories(categoryId: string): Promise<SubCategoryOption[]> {
     if (!categoryId) return []
+
     const { data } = await apiClient.get<{
       success: boolean
       subcategories?: Array<{ _id: string; name: string; categoryId?: string }>
@@ -679,6 +784,7 @@ export const productService = {
       formData.append('description', payload.description || payload.name)
       formData.append('status', payload.status)
       formData.append('showOnHome', String(payload.showOnHome ?? true))
+
       if (payload.imageFile) {
         formData.append('smallimage', payload.imageFile)
       }
@@ -697,6 +803,7 @@ export const productService = {
       }>('/category/quick', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
+
       return {
         id: data.category._id,
         name: data.category.name,
@@ -718,10 +825,15 @@ export const productService = {
   ): Promise<ProductCategory> {
     try {
       const formData = new FormData()
+
       if (payload.name !== undefined) formData.append('name', payload.name)
       if (payload.description !== undefined) formData.append('description', payload.description)
-      if (payload.status !== undefined) formData.append('isActive', String(payload.status === 'active'))
-      if (payload.showOnHome !== undefined) formData.append('showOnHome', String(payload.showOnHome))
+      if (payload.status !== undefined) {
+        formData.append('isActive', String(payload.status === 'active'))
+      }
+      if (payload.showOnHome !== undefined) {
+        formData.append('showOnHome', String(payload.showOnHome))
+      }
       if (payload.imageFile) {
         formData.append('smallimage', payload.imageFile)
       }
@@ -740,6 +852,7 @@ export const productService = {
       }>(`/category/${id}`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
+
       return {
         id: data.category._id,
         name: data.category.name,
@@ -802,6 +915,7 @@ export const productService = {
       formData.append('season', payload.season || 'all')
       formData.append('status', payload.status)
       formData.append('showOnHome', String(payload.showOnHome ?? true))
+
       if (payload.imageFile) {
         formData.append('image', payload.imageFile)
       }
@@ -844,13 +958,16 @@ export const productService = {
   ): Promise<ProductCollection> {
     try {
       const formData = new FormData()
+
       if (payload.name !== undefined) formData.append('name', payload.name)
       if (payload.description !== undefined) formData.append('description', payload.description)
       if (payload.season !== undefined) formData.append('season', payload.season)
       if (payload.status !== undefined) formData.append('status', payload.status)
+
       if (payload.showOnHome !== undefined) {
         formData.append('showOnHome', String(payload.showOnHome))
       }
+
       if (payload.imageFile) {
         formData.append('image', payload.imageFile)
       }
@@ -909,7 +1026,9 @@ export const productService = {
           uploadedAt?: string
         } | null
       }>(`/admin/video/products/${productId}/video`)
+
       if (!data.productVideo?.url) return null
+
       return {
         url: resolveMediaUrl(data.productVideo.url),
         originalName: data.productVideo.originalName,
@@ -928,6 +1047,7 @@ export const productService = {
     try {
       const formData = new FormData()
       formData.append('video', file)
+
       const { data } = await apiClient.post<{
         success: boolean
         productVideo: {
@@ -944,6 +1064,7 @@ export const productService = {
           }
         },
       })
+
       return {
         url: resolveMediaUrl(data.productVideo.url),
         originalName: data.productVideo.originalName,
