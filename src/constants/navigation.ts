@@ -1,21 +1,23 @@
+
 export interface NavItem {
   label: string
   path: string
   iconName:
-    | 'LayoutDashboard'
-    | 'Package'
-    | 'ShoppingCart'
-    | 'Users'
-    | 'Warehouse'
-    | 'TicketPercent'
-    | 'CreditCard'
-    | 'BarChart3'
-    | 'ShieldCheck'
-    | 'Settings'
-    | 'Star'
-    | 'Image'
-    | 'Layers'
-    | 'Video'
+  | 'LayoutDashboard'
+  | 'Package'
+  | 'ShoppingCart'
+  | 'Users'
+  | 'Warehouse'
+  | 'TicketPercent'
+  | 'CreditCard'
+  | 'BarChart3'
+  | 'ShieldCheck'
+  | 'Settings'
+  | 'Star'
+  | 'Image'
+  | 'Layers'
+  | 'Video'
+  | 'MessageSquare'
   badge?: string
 }
 
@@ -56,6 +58,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     title: 'Administration',
     items: [
       { label: 'Staff & Roles', path: '/staff', iconName: 'ShieldCheck' },
+      { label: 'Leads', path: '/contact-leads', iconName: 'MessageSquare' },
       { label: 'Settings', path: '/settings', iconName: 'Settings' },
     ],
   },
@@ -80,5 +83,6 @@ export const ROUTE_LABELS: Record<string, string> = {
   combos: 'Product Combos',
   reports: 'Reports & Analytics',
   staff: 'Staff & Roles',
+  'contact-leads': 'Contact Us Leads',
   settings: 'Settings',
 }

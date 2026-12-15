@@ -1,3 +1,4 @@
+
 import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AdminLayout } from '@/layouts/AdminLayout'
@@ -27,13 +28,16 @@ import { ReportsPage } from '@/pages/reports/ReportsPage'
 import { ReviewsPage } from '@/pages/reviews/ReviewsPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 import { StaffPage } from '@/pages/staff/StaffPage'
+import { ContactUsLeadsPage } from '@/pages/contact-leads/ContactUsLeadsPage'
 import { useAuthStore } from '@/store/useAuthStore'
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+
   if (!isAuthenticated) {
     return <Navigate to="/auth/login" replace />
   }
+
   return <>{children}</>
 }
 
@@ -80,7 +84,7 @@ export function AppRouter() {
         {/* Reviews & Ratings */}
         <Route path="reviews" element={<ReviewsPage />} />
 
-        {/* Storefront Banners */}
+        {/* Storefront */}
         <Route path="banners" element={<BannersPage />} />
         <Route path="banners/new" element={<BannerFormPage />} />
         <Route path="banners/:id/edit" element={<BannerFormPage />} />
@@ -91,7 +95,10 @@ export function AppRouter() {
         <Route path="coupons" element={<CouponsPage />} />
         <Route path="payments" element={<PaymentsPage />} />
         <Route path="reports" element={<ReportsPage />} />
+
+        {/* Administration */}
         <Route path="staff" element={<StaffPage />} />
+        <Route path="contact-leads" element={<ContactUsLeadsPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
 
