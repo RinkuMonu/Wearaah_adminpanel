@@ -1,8 +1,10 @@
 
 import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
+
 import { BannerFormPage } from '@/pages/banners/BannerFormPage'
 import { BannersPage } from '@/pages/banners/BannersPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
@@ -10,6 +12,9 @@ import { LoginPage } from '@/pages/auth/LoginPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { CouponsPage } from '@/pages/coupons/CouponsPage'
 import { CombosPage } from '@/pages/combos/CombosPage'
+import { ContactUsLeadsPage } from '@/pages/contact-leads/ContactUsLeadsPage'
+import { FranchiseEnquiriesPage } from '@/pages/franchise/FranchiseEnquiriesPage'
+
 import { CustomerDetailPage } from '@/pages/customers/CustomerDetailPage'
 import { CustomersListPage } from '@/pages/customers/CustomersListPage'
 import { DashboardPage } from '@/pages/dashboard/DashboardPage'
@@ -28,7 +33,7 @@ import { ReportsPage } from '@/pages/reports/ReportsPage'
 import { ReviewsPage } from '@/pages/reviews/ReviewsPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 import { StaffPage } from '@/pages/staff/StaffPage'
-import { ContactUsLeadsPage } from '@/pages/contact-leads/ContactUsLeadsPage'
+
 import { useAuthStore } from '@/store/useAuthStore'
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -89,6 +94,7 @@ export function AppRouter() {
         <Route path="banners/new" element={<BannerFormPage />} />
         <Route path="banners/:id/edit" element={<BannerFormPage />} />
         <Route path="combos" element={<CombosPage />} />
+        <Route path="franchise" element={<FranchiseEnquiriesPage />} />
 
         {/* Operations */}
         <Route path="inventory" element={<InventoryPage />} />
@@ -102,6 +108,7 @@ export function AppRouter() {
         <Route path="settings" element={<SettingsPage />} />
       </Route>
 
+      {/* Fallback */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

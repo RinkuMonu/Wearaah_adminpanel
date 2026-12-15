@@ -52,6 +52,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Banners', path: '/banners', iconName: 'Image' },
       { label: 'Product Combos', path: '/combos', iconName: 'Layers' },
+      { label: 'Franchise Enquiries', path: '/franchise', iconName: 'MessageSquare' },
     ],
   },
   {
@@ -81,6 +82,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   payments: 'Payments',
   banners: 'Banner Management',
   combos: 'Product Combos',
+  franchise: 'Franchise Enquiries',
   reports: 'Reports & Analytics',
   staff: 'Staff & Roles',
   'contact-leads': 'Contact Us Leads',
