@@ -36,6 +36,9 @@ apiClient.interceptors.request.use((config) => {
   if (token && token !== 'demo-jwt-token' && token !== 'temp-demo-session-token') {
     config.headers.Authorization = `Bearer ${token}`
   }
+  if (config.data instanceof FormData) {
+    delete config.headers['Content-Type']
+  }
   return config
 })
 

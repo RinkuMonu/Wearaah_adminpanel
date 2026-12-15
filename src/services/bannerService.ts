@@ -184,7 +184,10 @@ function appendBannerImage(
   }
 
   if (image.startsWith('data:')) {
-    const file = dataUrlToFile(image, 'banner.jpg')
+    const mimeMatch = image.match(/^data:(image\/[a-zA-Z0-9+.-]+);/)
+    const mime = mimeMatch?.[1] || 'image/jpeg'
+    const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg'
+    const file = dataUrlToFile(image, `banner.${ext}`)
 
     if (!file) {
       throw new Error('Unable to process banner image.')
