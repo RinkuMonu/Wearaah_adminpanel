@@ -230,12 +230,16 @@ function BannerFormInner({
       navigate('/banners')
     },
 
-    onError: (err) => {
+    onError: (err: unknown) => {
+      const apiMessage =
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message
       addToast({
         variant: 'error',
         title: 'Failed to save banner',
         description:
-          err instanceof Error ? err.message : 'Please try again.',
+          apiMessage ||
+          (err instanceof Error ? err.message : 'Please try again.'),
       })
     },
   })

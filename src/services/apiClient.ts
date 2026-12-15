@@ -31,6 +31,9 @@ export const apiClient = axios.create({
 })
 
 apiClient.interceptors.request.use((config) => {
+  if (config.data instanceof FormData) {
+    delete config.headers['Content-Type']
+  }
   const token =
     localStorage.getItem('wearaah_auth_token') ?? sessionStorage.getItem('wearaah_auth_token')
   if (token && token !== 'demo-jwt-token' && token !== 'temp-demo-session-token') {
