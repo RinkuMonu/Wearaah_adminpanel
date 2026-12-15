@@ -85,6 +85,7 @@ const PLACEMENT_TO_POSITION: Record<BannerPlacement, string> = {
   homepage_bottom: 'homepage-bottom',
   category_page: 'sidebar',
   sale_promo: 'summer-sale',
+  login_banner: 'custom',
 }
 
 function mapBanner(b: BackendBanner): StorefrontBanner {

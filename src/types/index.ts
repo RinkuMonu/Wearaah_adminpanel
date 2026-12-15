@@ -445,6 +445,7 @@ export type BannerPlacement =
   | 'homepage_bottom'
   | 'category_page'
   | 'sale_promo'
+  | 'login_banner'
 
 export type BannerType = 'hero' | 'promotional' | 'collection' | 'sale'
 

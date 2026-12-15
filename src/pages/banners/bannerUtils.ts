@@ -7,6 +7,7 @@ export const PLACEMENT_OPTIONS: Array<{ label: string; value: BannerPlacement }>
   { label: 'Homepage Bottom Banner', value: 'homepage_bottom' },
   { label: 'Category Page Banner', value: 'category_page' },
   { label: 'Sale / Promotional Banner', value: 'sale_promo' },
+  { label: 'Login Banner', value: 'login_banner' },
 ]
 
 export const PLACEMENT_LABELS: Record<BannerPlacement, string> = {
@@ -16,6 +17,7 @@ export const PLACEMENT_LABELS: Record<BannerPlacement, string> = {
   homepage_bottom: 'Homepage Bottom Banner',
   category_page: 'Category Page Banner',
   sale_promo: 'Sale / Promotional Banner',
+  login_banner: 'Login Banner',
 }
 
 export const BANNER_TYPE_OPTIONS: Array<{ label: string; value: BannerType }> = [

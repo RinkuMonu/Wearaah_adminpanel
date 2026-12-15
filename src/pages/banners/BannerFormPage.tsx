@@ -50,6 +50,7 @@ function ImageUploadBox({
   value,
   error,
   aspectClass,
+  required = true,
   onChange,
   onError,
 }: {
@@ -58,6 +59,7 @@ function ImageUploadBox({
   value: string
   error?: string
   aspectClass: string
+  required?: boolean
   onChange: (nextUrl: string) => void
   onError: (msg: string) => void
 }) {
@@ -86,7 +88,12 @@ function ImageUploadBox({
     <div className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-          {label} <span className="text-rose-500">*</span>
+          {label}{' '}
+          {required ? (
+            <span className="text-rose-500">*</span>
+          ) : (
+            <span className="text-slate-400 font-normal">(optional)</span>
+          )}
         </label>
         <span className="text-[11px] text-slate-400">{hint}</span>
       </div>
@@ -177,6 +184,7 @@ function BannerFormInner({
 
   const [errors, setErrors] = useState<Partial<Record<keyof BannerFormState, string>>>({})
   const [previewOpen, setPreviewOpen] = useState(false)
+  const isLoginBanner = form.placement === 'login_banner'
 
   const saveMutation = useMutation({
     mutationFn: () => {
@@ -216,13 +224,13 @@ function BannerFormInner({
     e.preventDefault()
     const nextErrors: Partial<Record<keyof BannerFormState, string>> = {}
 
-    if (!form.title.trim()) nextErrors.title = 'Banner title is required.'
+    if (!isLoginBanner && !form.title.trim()) nextErrors.title = 'Banner title is required.'
     if (!form.desktopImage) nextErrors.desktopImage = 'Desktop banner image is required.'
-    if (!form.mobileImage) nextErrors.mobileImage = 'Mobile banner image is required.'
-    if (form.displayOrder < 1 || Number.isNaN(form.displayOrder)) {
+    if (!isLoginBanner && !form.mobileImage) nextErrors.mobileImage = 'Mobile banner image is required.'
+    if (!isLoginBanner && (form.displayOrder < 1 || Number.isNaN(form.displayOrder))) {
       nextErrors.displayOrder = 'Display order must be 1 or greater.'
     }
-    if (form.startDate && form.endDate && form.endDate < form.startDate) {
+    if (!isLoginBanner && form.startDate && form.endDate && form.endDate < form.startDate) {
       nextErrors.endDate = 'End date must be on or after the start date.'
     }
 
@@ -236,6 +244,44 @@ function BannerFormInner({
     }
 
     setErrors({})
+
+    if (isLoginBanner) {
+      const localId = isEdit && bannerId ? bannerId : `local-login-banner-${Date.now()}`
+      const localBanner: StorefrontBanner = {
+        id: localId,
+        title: form.heading.trim() || form.title.trim() || 'Login Banner',
+        description: form.description,
+        bannerType: form.bannerType,
+        desktopImage: form.desktopImage,
+        mobileImage: form.mobileImage || form.desktopImage,
+        heading: form.heading,
+        subheading: form.subheading,
+        ctaText: form.ctaText,
+        ctaLink: form.ctaLink,
+        hideOverlayContent: form.hideOverlayContent,
+        placement: 'login_banner',
+        displayOrder: form.displayOrder || 1,
+        startDate: form.startDate || undefined,
+        endDate: form.endDate || undefined,
+        enabled: form.enabled,
+        status: computeBannerStatus(form.enabled, form.startDate || undefined, form.endDate || undefined),
+        updatedAt: new Date().toISOString(),
+      }
+      queryClient.setQueryData<StorefrontBanner[]>(['storefront-banners'], (prev = []) => {
+        const exists = prev.some((item) => item.id === localId)
+        return exists
+          ? prev.map((item) => (item.id === localId ? localBanner : item))
+          : [localBanner, ...prev]
+      })
+      addToast({
+        variant: 'success',
+        title: isEdit ? 'Login banner updated' : 'Login banner created',
+        description: 'Saved in temporary local frontend state.',
+      })
+      navigate('/banners')
+      return
+    }
+
     saveMutation.mutate()
   }
 
@@ -276,41 +322,43 @@ function BannerFormInner({
         {/* Left 2 Columns */}
         <div className="space-y-6 lg:col-span-2">
           {/* Basic Information */}
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>Basic Information</CardTitle>
-                <CardDescription>Internal title and campaign classification</CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <InputField
-                  label="Banner Title"
-                  required
-                  placeholder="e.g. Winter Merino Tailoring Hero"
-                  value={form.title}
-                  error={errors.title}
-                  onChange={(e) => {
-                    clearError('title')
-                    setForm({ ...form, title: e.target.value })
-                  }}
+          {!isLoginBanner && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Basic Information</CardTitle>
+                  <CardDescription>Internal title and campaign classification</CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <InputField
+                    label="Banner Title"
+                    required
+                    placeholder="e.g. Winter Merino Tailoring Hero"
+                    value={form.title}
+                    error={errors.title}
+                    onChange={(e) => {
+                      clearError('title')
+                      setForm({ ...form, title: e.target.value })
+                    }}
+                  />
+                  <SelectField
+                    label="Banner Type"
+                    value={form.bannerType}
+                    onChange={(e) => setForm({ ...form, bannerType: e.target.value as BannerType })}
+                    options={BANNER_TYPE_OPTIONS}
+                  />
+                </div>
+                <TextareaField
+                  label="Internal Description"
+                  placeholder="Notes about this campaign or target collection..."
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
                 />
-                <SelectField
-                  label="Banner Type"
-                  value={form.bannerType}
-                  onChange={(e) => setForm({ ...form, bannerType: e.target.value as BannerType })}
-                  options={BANNER_TYPE_OPTIONS}
-                />
-              </div>
-              <TextareaField
-                label="Internal Description"
-                placeholder="Notes about this campaign or target collection..."
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-              />
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Banner Content */}
           <Card>
@@ -372,32 +420,44 @@ function BannerFormInner({
               <SelectField
                 label="Banner Placement"
                 value={form.placement}
-                onChange={(e) => setForm({ ...form, placement: e.target.value as BannerPlacement })}
+                onChange={(e) => {
+                  const nextPlacement = e.target.value as BannerPlacement
+                  if (nextPlacement === 'login_banner') {
+                    clearError('title')
+                    clearError('mobileImage')
+                    clearError('displayOrder')
+                  }
+                  setForm({ ...form, placement: nextPlacement })
+                }}
                 options={PLACEMENT_OPTIONS}
               />
 
-              <InputField
-                label="Display Order / Position"
-                type="number"
-                min={1}
-                step={1}
-                value={form.displayOrder}
-                error={errors.displayOrder}
-                onChange={(e) => {
-                  clearError('displayOrder')
-                  setForm({ ...form, displayOrder: Number(e.target.value) })
-                }}
-              />
+              {!isLoginBanner && (
+                <>
+                  <InputField
+                    label="Display Order / Position"
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={form.displayOrder}
+                    error={errors.displayOrder}
+                    onChange={(e) => {
+                      clearError('displayOrder')
+                      setForm({ ...form, displayOrder: Number(e.target.value) })
+                    }}
+                  />
+
+                  <InputField
+                    label="Start Date"
+                    type="date"
+                    value={form.startDate}
+                    onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                  />
+                </>
+              )}
 
               <InputField
-                label="Start Date"
-                type="date"
-                value={form.startDate}
-                onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-              />
-
-              <InputField
-                label="End Date"
+                label={isLoginBanner ? 'End Date (optional)' : 'End Date'}
                 type="date"
                 value={form.endDate}
                 error={errors.endDate}
@@ -447,8 +507,9 @@ function BannerFormInner({
               <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/30">
                 <ImageUploadBox
                   label="Mobile Banner Image"
-                  hint="Recommended: 750×1000"
+                  hint={isLoginBanner ? 'Optional • Recommended: 750×1000' : 'Recommended: 750×1000'}
                   aspectClass="aspect-[3/4]"
+                  required={!isLoginBanner}
                   value={form.mobileImage}
                   error={errors.mobileImage}
                   onChange={(val) => {
@@ -487,7 +548,7 @@ function BannerFormInner({
         banner={
           previewOpen
             ? {
-                title: form.title || 'Untitled Banner',
+                title: form.title || (isLoginBanner ? form.heading || 'Login Banner' : 'Untitled Banner'),
                 desktopImage: form.desktopImage,
                 mobileImage: form.mobileImage,
                 heading: form.heading,
@@ -509,23 +570,31 @@ function BannerFormInner({
 export function BannerFormPage() {
   const { id } = useParams<{ id: string }>()
   const isEdit = Boolean(id)
+  const queryClient = useQueryClient()
+  const cachedLocalBanner = id
+    ? queryClient
+        .getQueryData<StorefrontBanner[]>(['storefront-banners'])
+        ?.find((b) => b.id === id)
+    : undefined
 
   const { data: existingBanner, isLoading } = useQuery({
     queryKey: ['storefront-banner', id],
     queryFn: () => bannerService.getById(id!),
-    enabled: isEdit,
+    enabled: isEdit && !id?.startsWith('local-'),
   })
 
-  if (isEdit && isLoading) {
+  const resolvedBanner = existingBanner ?? cachedLocalBanner
+
+  if (isEdit && isLoading && !resolvedBanner) {
     return <Skeleton className="h-96 w-full rounded-xl" />
   }
 
   return (
     <BannerFormInner
-      key={existingBanner?.id ?? 'new'}
+      key={resolvedBanner?.id ?? 'new'}
       isEdit={isEdit}
       bannerId={id}
-      initialBanner={existingBanner}
+      initialBanner={resolvedBanner}
     />
   )
 }
