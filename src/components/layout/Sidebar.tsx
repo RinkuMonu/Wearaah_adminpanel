@@ -1,3 +1,4 @@
+
 import {
   BarChart3,
   ChevronLeft,
@@ -7,6 +8,7 @@ import {
   Image as ImageIcon,
   Layers,
   LayoutDashboard,
+  MessageSquare,
   Package,
   Settings,
   ShieldCheck,
@@ -39,6 +41,7 @@ const ICON_MAP: Record<NavItem['iconName'], typeof LayoutDashboard> = {
   Layers,
   Video,
   Flame,
+  MessageSquare,
 }
 
 function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
@@ -98,8 +101,10 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                 {group.title}
               </p>
             )}
+
             {group.items.map((item) => {
               const Icon = ICON_MAP[item.iconName]
+
               return (
                 <NavLink
                   key={item.path}
@@ -123,9 +128,11 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                   {({ isActive }) => (
                     <>
                       <Icon className="h-[18px] w-[18px] shrink-0" />
+
                       {!collapsed && (
                         <>
                           <span className="flex-1 truncate">{item.label}</span>
+
                           {item.badge && (
                             <span
                               className={cn(
@@ -154,13 +161,17 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
         <div className="border-t border-slate-100 p-3 dark:border-slate-800/80">
           <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950/60">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-700 dark:text-slate-300">Storefront Live</span>
+              <span className="font-medium text-slate-700 dark:text-slate-300">
+                Storefront Live
+              </span>
               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 99.9%
               </span>
             </div>
-            <p className="mt-1 text-[11px] text-slate-400">API v1 • Spring Boot Ready</p>
+            <p className="mt-1 text-[11px] text-slate-400">
+              API v1 • Spring Boot Ready
+            </p>
           </div>
         </div>
       )}
@@ -169,8 +180,12 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
 }
 
 export function Sidebar() {
-  const { sidebarCollapsed, mobileSidebarOpen, toggleSidebar, setMobileSidebarOpen } =
-    useLayoutStore()
+  const {
+    sidebarCollapsed,
+    mobileSidebarOpen,
+    toggleSidebar,
+    setMobileSidebarOpen,
+  } = useLayoutStore()
 
   return (
     <>
@@ -184,7 +199,6 @@ export function Sidebar() {
         <div className="sticky top-0 h-screen">
           <SidebarContent collapsed={sidebarCollapsed} />
 
-          {/* Collapse / Expand toggle button */}
           <button
             type="button"
             onClick={toggleSidebar}
@@ -208,6 +222,7 @@ export function Sidebar() {
             className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
             onClick={() => setMobileSidebarOpen(false)}
           />
+
           <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <button
               type="button"
@@ -217,6 +232,7 @@ export function Sidebar() {
             >
               <X className="h-4 w-4" />
             </button>
+
             <SidebarContent
               collapsed={false}
               onNavigate={() => setMobileSidebarOpen(false)}
