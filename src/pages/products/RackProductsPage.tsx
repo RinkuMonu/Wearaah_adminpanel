@@ -49,6 +49,7 @@ const RACK_CATEGORY_OPTIONS: Array<{ label: string; value: RackProductCategory }
   { label: 'Blazer', value: 'Blazer' },
 ]
 
+const MAX_RACK_PRODUCTS = 8
 const MAX_IMAGE_BYTES = 2.5 * 1024 * 1024
 const ACCEPTED_MIME_TYPES = new Set(['image/png', 'image/webp'])
 const ACCEPTED_EXT_REGEX = /\.(png|webp)$/i
@@ -180,6 +181,7 @@ export function RackProductsPage() {
   }>({})
 
   const sortedProducts = [...rackProducts].sort((a, b) => a.displayOrder - b.displayOrder)
+  const isAtMaxLimit = !editingId && rackProducts.length >= MAX_RACK_PRODUCTS
 
   const resetForm = (nextCount = rackProducts.length) => {
     setEditingId(null)
@@ -188,7 +190,7 @@ export function RackProductsPage() {
     setImageUrl('')
     setFileName('')
     setFileSizeBytes(0)
-    setDisplayOrder(nextCount + 1)
+    setDisplayOrder(Math.min(nextCount + 1, MAX_RACK_PRODUCTS))
     setIsActive(true)
     setErrors({})
   }
@@ -241,12 +243,21 @@ export function RackProductsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    if (!editingId && rackProducts.length >= MAX_RACK_PRODUCTS) {
+      addToast({
+        variant: 'error',
+        title: 'Limit reached',
+        description: `Maximum ${MAX_RACK_PRODUCTS} rack products allowed.`,
+      })
+      return
+    }
+
     const nextErrors: typeof errors = {}
 
     if (!name.trim()) nextErrors.name = 'Product name is required.'
     if (!imageUrl) nextErrors.image = 'Transparent PNG or WebP image is required.'
-    if (!Number.isFinite(displayOrder) || displayOrder < 1) {
-      nextErrors.displayOrder = 'Display order must be 1 or greater.'
+    if (!Number.isFinite(displayOrder) || displayOrder < 1 || displayOrder > MAX_RACK_PRODUCTS) {
+      nextErrors.displayOrder = `Display order must be between 1 and ${MAX_RACK_PRODUCTS}.`
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -430,9 +441,10 @@ export function RackProductsPage() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <InputField
-                  label="Display Order"
+                  label="Display Order (1–8)"
                   type="number"
                   min={1}
+                  max={MAX_RACK_PRODUCTS}
                   step={1}
                   required
                   value={displayOrder}
@@ -462,7 +474,7 @@ export function RackProductsPage() {
                   type="submit"
                   variant="primary"
                   leftIcon={<Save className="h-4 w-4" />}
-                  disabled={isValidatingImage}
+                  disabled={isValidatingImage || isAtMaxLimit}
                 >
                   {editingId ? 'Update Rack Product' : 'Add Rack Product'}
                 </Button>
@@ -473,6 +485,11 @@ export function RackProductsPage() {
                 >
                   Reset
                 </Button>
+                {isAtMaxLimit && (
+                  <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                    Maximum limit of {MAX_RACK_PRODUCTS} rack products reached.
+                  </span>
+                )}
               </div>
             </div>
 
@@ -575,7 +592,7 @@ export function RackProductsPage() {
           <div>
             <CardTitle>Rack Product List</CardTitle>
             <CardDescription>
-              {sortedProducts.length} temporary rack{' '}
+              {sortedProducts.length} / {MAX_RACK_PRODUCTS} rack{' '}
               {sortedProducts.length === 1 ? 'item' : 'items'} ordered by display position
             </CardDescription>
           </div>
