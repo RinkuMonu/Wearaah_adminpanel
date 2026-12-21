@@ -29,6 +29,7 @@ import { ProductDetailPage } from '@/pages/products/ProductDetailPage'
 import { ProductFormPage } from '@/pages/products/ProductFormPage'
 import { ProductVideosPage } from '@/pages/products/ProductVideosPage'
 import { ProductVideoUploadPage } from '@/pages/products/ProductVideoUploadPage'
+import { RackProductsPage } from '@/pages/products/RackProductsPage'
 import { ProductsListPage } from '@/pages/products/ProductsListPage'
 import { ReportsPage } from '@/pages/reports/ReportsPage'
 import { ReviewsPage } from '@/pages/reviews/ReviewsPage'
@@ -74,6 +75,7 @@ export function AppRouter() {
         <Route path="products/new" element={<ProductFormPage />} />
         <Route path="products/videos" element={<ProductVideosPage />} />
         <Route path="products/video-upload" element={<ProductVideoUploadPage />} />
+        <Route path="products/rack-products" element={<RackProductsPage />} />
         <Route path="products/categories" element={<CategoriesPage />} />
         <Route path="products/subcategories" element={<SubCategoriesPage />} />
         <Route path="products/collections" element={<CollectionsPage />} />

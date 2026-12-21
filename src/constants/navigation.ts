@@ -40,6 +40,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Products', path: '/products', iconName: 'Package' },
       { label: 'Product Videos', path: '/products/videos', iconName: 'Video' },
+      { label: 'Rack Products', path: '/products/rack-products', iconName: 'Layers' },
       { label: 'Orders', path: '/orders', iconName: 'ShoppingCart', badge: '6' },
       { label: 'Customers', path: '/customers', iconName: 'Users' },
       { label: 'Reviews & Ratings', path: '/reviews', iconName: 'Star' },
@@ -77,6 +78,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   collections: 'Collections',
   videos: 'Product Videos',
   'video-upload': 'Upload Video',
+  'rack-products': 'Rack Products',
   orders: 'Orders',
   customers: 'Customers',
   reviews: 'Reviews & Ratings',
