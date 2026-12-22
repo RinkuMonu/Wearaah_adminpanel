@@ -1,4 +1,5 @@
 import { apiClient } from '@/services/apiClient'
+import { resolveMediaUrl } from '@/services/productService'
 import type { Order, OrderStatus, PaginatedResponse, PaymentStatus } from '@/types'
 
 export interface OrderQueryParams {
@@ -149,7 +150,7 @@ export function mapBackendOrder(o: BackendOrder): Order {
       quantity: Number(item.quantity ?? 1),
       unitPrice: Number(item.sellingPrice ?? item.price ?? 0),
       total: Number(item.total ?? Number(item.sellingPrice ?? item.price ?? 0) * Number(item.quantity ?? 1)),
-      imageUrl: item.image || '',
+      imageUrl: resolveMediaUrl(item.image),
     })),
     shippingAddress: {
       fullName: o.shippingAddress?.fullName || customerObj?.name || 'Customer',

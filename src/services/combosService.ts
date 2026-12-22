@@ -1,5 +1,6 @@
 
 import { apiClient } from '@/services/apiClient'
+import { resolveMediaUrl } from '@/services/productService'
 
 export interface ComboProduct {
     _id: string
@@ -31,25 +32,14 @@ interface CombosResponse {
     combos: ProductCombo[]
 }
 
-const resolveImageUrl = (url?: string) => {
-    if (!url) return ''
-
-    if (url.startsWith('http') || url.startsWith('data:')) {
-        return url
-    }
-
-    const baseURL = apiClient.defaults.baseURL || window.location.origin
-    return new URL(url, baseURL).toString()
-}
-
 const normalizeProduct = (product: ComboProduct): ComboProduct => ({
     ...product,
-    productImage: (product.productImage || []).map(resolveImageUrl),
+    productImage: (product.productImage || []).map((url) => resolveMediaUrl(url)),
 })
 
 const normalizeCombo = (combo: ProductCombo): ProductCombo => ({
     ...combo,
-    image: resolveImageUrl(combo.image),
+    image: resolveMediaUrl(combo.image),
     products: (combo.products || []).map(normalizeProduct),
 })
 
