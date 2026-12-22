@@ -24,7 +24,7 @@ import {
 } from '@/components/common'
 import { orderService } from '@/services/orderService'
 import { useToastStore } from '@/store/useToastStore'
-import type { OrderStatus } from '@/types'
+import type { OrderStatus, PaymentStatus } from '@/types'
 import { CURRENCY_SYMBOL, formatCurrency, formatDateTime } from '@/utils/format'
 
 export function OrderDetailPage() {
@@ -34,6 +34,7 @@ export function OrderDetailPage() {
   const addToast = useToastStore((s) => s.addToast)
 
   const [nextStatus, setNextStatus] = useState<OrderStatus>('pending')
+  const [nextPaymentStatus, setNextPaymentStatus] = useState<PaymentStatus>('pending')
   const [carrier, setCarrier] = useState('')
   const [trackingNumber, setTrackingNumber] = useState('')
   const [invoiceOpen, setInvoiceOpen] = useState(false)
@@ -50,7 +51,8 @@ export function OrderDetailPage() {
   useEffect(() => {
     if (order) {
       setNextStatus(order.status)
-      setCarrier(order.carrier ?? 'UPS Ground')
+      setNextPaymentStatus(order.paymentStatus)
+      setCarrier(order.carrier ?? 'Delhivery / BlueDart')
       setTrackingNumber(order.trackingNumber ?? '')
       setRefundAmount(String(order.total))
     }
@@ -58,11 +60,23 @@ export function OrderDetailPage() {
 
   const updateMutation = useMutation({
     mutationFn: () =>
-      orderService.updateStatus(id ?? '', nextStatus, trackingNumber, carrier),
+      orderService.updateStatus(
+        id ?? '',
+        nextStatus,
+        trackingNumber,
+        carrier,
+        nextPaymentStatus,
+      ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['order', id] })
       queryClient.invalidateQueries({ queryKey: ['orders'] })
-      addToast({ variant: 'success', title: 'Order status updated' })
+      addToast({ variant: 'success', title: 'Fulfillment & payment status updated' })
+    },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to update order',
+      })
     },
   })
 
@@ -74,6 +88,12 @@ export function OrderDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['orders'] })
       addToast({ variant: 'success', title: 'Refund processed successfully' })
       setRefundOpen(false)
+    },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to process refund',
+      })
     },
   })
 
@@ -221,9 +241,9 @@ export function OrderDetailPage() {
                 Fulfillment &amp; Status Management
               </CardTitle>
             </CardHeader>
-            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <SelectField
-                label="Order Status"
+                label="Fulfillment Status"
                 value={nextStatus}
                 onChange={(e) => setNextStatus(e.target.value as OrderStatus)}
                 options={[
@@ -235,19 +255,30 @@ export function OrderDetailPage() {
                   { label: 'Cancelled', value: 'cancelled' },
                 ]}
               />
+              <SelectField
+                label="Payment Status"
+                value={nextPaymentStatus}
+                onChange={(e) => setNextPaymentStatus(e.target.value as PaymentStatus)}
+                options={[
+                  { label: 'Pending', value: 'pending' },
+                  { label: 'Paid', value: 'paid' },
+                  { label: 'Failed', value: 'failed' },
+                  { label: 'Refunded', value: 'refunded' },
+                ]}
+              />
               <InputField
                 label="Shipping Carrier"
                 value={carrier}
                 onChange={(e) => setCarrier(e.target.value)}
-                placeholder="UPS Ground / DHL"
+                placeholder="Delhivery / BlueDart"
               />
               <InputField
                 label="Tracking Number"
                 value={trackingNumber}
                 onChange={(e) => setTrackingNumber(e.target.value)}
-                placeholder="1Z999AA10123..."
+                placeholder="AWB123456789..."
               />
-              <div className="sm:col-span-3 flex justify-end">
+              <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
                 <Button
                   variant="primary"
                   isLoading={updateMutation.isPending}

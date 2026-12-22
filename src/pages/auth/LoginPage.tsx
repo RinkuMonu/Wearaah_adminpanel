@@ -1,3 +1,4 @@
+
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, User } from 'lucide-react'
 import { useState } from 'react'
@@ -22,6 +23,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const login = useAuthStore((s) => s.login)
   const addToast = useToastStore((s) => s.addToast)
+
   const [showPassword, setShowPassword] = useState(false)
   const [authError, setAuthError] = useState<string | null>(null)
 
@@ -40,22 +42,30 @@ export function LoginPage() {
 
   const onSubmit = async (values: LoginFormValues) => {
     if (isSubmitting) return
+
     setAuthError(null)
+
     try {
       const response = await authService.login({
         username: values.username,
         password: values.password,
         rememberMe: values.rememberMe,
       })
+
       login(response.user, response.token, Boolean(values.rememberMe))
+
       addToast({
         variant: 'success',
         title: `Welcome back, ${response.user.name || response.user.username || 'Admin'}`,
       })
+
       navigate('/', { replace: true })
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Unable to sign in. Please check your credentials.'
+        err instanceof Error
+          ? err.message
+          : 'Unable to sign in. Please check your credentials.'
+
       setAuthError(message)
     }
   }
@@ -89,21 +99,26 @@ export function LoginPage() {
           >
             Email
           </label>
+
           <div className="relative">
             <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+
             <input
               id="login-username"
               type="email"
               autoComplete="email"
               placeholder="admin@wearaah.com"
               disabled={isSubmitting}
-              {...register('username', { onChange: () => setAuthError(null) })}
+              {...register('username', {
+                onChange: () => setAuthError(null),
+              })}
               className={cn(
                 'w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition hover:border-slate-300 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/15 disabled:bg-slate-50 disabled:text-slate-500',
                 errors.username && 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20',
               )}
             />
           </div>
+
           {errors.username && (
             <p className="text-xs text-rose-600">{errors.username.message}</p>
           )}
@@ -116,41 +131,51 @@ export function LoginPage() {
           >
             Password
           </label>
+
           <div className="relative">
             <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+
             <input
               id="login-password"
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               placeholder="Enter your password"
               disabled={isSubmitting}
-              {...register('password', { onChange: () => setAuthError(null) })}
+              {...register('password', {
+                onChange: () => setAuthError(null),
+              })}
               className={cn(
                 'w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition hover:border-slate-300 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/15 disabled:bg-slate-50 disabled:text-slate-500',
                 errors.password && 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20',
               )}
             />
+
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               disabled={isSubmitting}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 transition hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-600/20 cursor-pointer"
+              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-slate-400 transition hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
             >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
             </button>
           </div>
+
           {errors.password && (
             <p className="text-xs text-rose-600">{errors.password.message}</p>
           )}
         </div>
 
-        <label className="flex items-center gap-2.5 pt-0.5 text-xs text-slate-600 cursor-pointer select-none">
+        <label className="flex cursor-pointer select-none items-center gap-2.5 pt-0.5 text-xs text-slate-600">
           <input
             type="checkbox"
             disabled={isSubmitting}
             {...register('rememberMe')}
-            className="h-4 w-4 rounded border-slate-300 text-brand-600 transition focus:ring-brand-600/30 cursor-pointer"
+            className="h-4 w-4 cursor-pointer rounded border-slate-300 text-brand-600 transition focus:ring-brand-600/30"
           />
           Keep me signed in
         </label>

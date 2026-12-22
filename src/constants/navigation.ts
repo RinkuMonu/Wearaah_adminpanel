@@ -1,3 +1,4 @@
+
 export interface NavItem {
   label: string
   path: string
@@ -17,6 +18,7 @@ export interface NavItem {
     | 'Layers'
     | 'Video'
     | 'Flame'
+    | 'MessageSquare'
   badge?: string
 }
 
@@ -38,6 +40,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Products', path: '/products', iconName: 'Package' },
       { label: 'Product Videos', path: '/products/videos', iconName: 'Video' },
+      { label: 'Rack Products', path: '/products/rack-products', iconName: 'Layers' },
       { label: 'Orders', path: '/orders', iconName: 'ShoppingCart', badge: '6' },
       { label: 'Customers', path: '/customers', iconName: 'Users' },
       { label: 'Reviews & Ratings', path: '/reviews', iconName: 'Star' },
@@ -52,12 +55,14 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
       { label: 'Banners', path: '/banners', iconName: 'Image' },
       { label: 'Festival Offer', path: '/festival-offer', iconName: 'Flame' },
       { label: 'Product Combos', path: '/combos', iconName: 'Layers' },
+      { label: 'Franchise Enquiries', path: '/franchise', iconName: 'MessageSquare' },
     ],
   },
   {
     title: 'Administration',
     items: [
       { label: 'Staff & Roles', path: '/staff', iconName: 'ShieldCheck' },
+      { label: 'Leads', path: '/contact-leads', iconName: 'MessageSquare' },
       { label: 'Settings', path: '/settings', iconName: 'Settings' },
     ],
   },
@@ -73,6 +78,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   collections: 'Collections',
   videos: 'Product Videos',
   'video-upload': 'Upload Video',
+  'rack-products': 'Rack Products',
   orders: 'Orders',
   customers: 'Customers',
   reviews: 'Reviews & Ratings',
@@ -82,7 +88,9 @@ export const ROUTE_LABELS: Record<string, string> = {
   banners: 'Banner Management',
   'festival-offer': 'Festival Offer',
   combos: 'Product Combos',
+  franchise: 'Franchise Enquiries',
   reports: 'Reports & Analytics',
   staff: 'Staff & Roles',
+  'contact-leads': 'Contact Us Leads',
   settings: 'Settings',
 }

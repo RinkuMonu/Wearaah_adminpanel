@@ -1,7 +1,10 @@
+
 import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
+
 import { BannerFormPage } from '@/pages/banners/BannerFormPage'
 import { BannersPage } from '@/pages/banners/BannersPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
@@ -10,6 +13,8 @@ import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { CouponsPage } from '@/pages/coupons/CouponsPage'
 import { CombosPage } from '@/pages/combos/CombosPage'
 import { FestivalOfferPage } from '@/pages/offers/FestivalOfferPage'
+import { ContactUsLeadsPage } from '@/pages/contact-leads/ContactUsLeadsPage'
+import { FranchiseEnquiriesPage } from '@/pages/franchise/FranchiseEnquiriesPage'
 import { CustomerDetailPage } from '@/pages/customers/CustomerDetailPage'
 import { CustomersListPage } from '@/pages/customers/CustomersListPage'
 import { DashboardPage } from '@/pages/dashboard/DashboardPage'
@@ -24,18 +29,22 @@ import { ProductDetailPage } from '@/pages/products/ProductDetailPage'
 import { ProductFormPage } from '@/pages/products/ProductFormPage'
 import { ProductVideosPage } from '@/pages/products/ProductVideosPage'
 import { ProductVideoUploadPage } from '@/pages/products/ProductVideoUploadPage'
+import { RackProductsPage } from '@/pages/products/RackProductsPage'
 import { ProductsListPage } from '@/pages/products/ProductsListPage'
 import { ReportsPage } from '@/pages/reports/ReportsPage'
 import { ReviewsPage } from '@/pages/reviews/ReviewsPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 import { StaffPage } from '@/pages/staff/StaffPage'
+
 import { useAuthStore } from '@/store/useAuthStore'
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+
   if (!isAuthenticated) {
     return <Navigate to="/auth/login" replace />
   }
+
   return <>{children}</>
 }
 
@@ -66,6 +75,7 @@ export function AppRouter() {
         <Route path="products/new" element={<ProductFormPage />} />
         <Route path="products/videos" element={<ProductVideosPage />} />
         <Route path="products/video-upload" element={<ProductVideoUploadPage />} />
+        <Route path="products/rack-products" element={<RackProductsPage />} />
         <Route path="products/categories" element={<CategoriesPage />} />
         <Route path="products/subcategories" element={<SubCategoriesPage />} />
         <Route path="products/collections" element={<CollectionsPage />} />
@@ -83,22 +93,27 @@ export function AppRouter() {
         {/* Reviews & Ratings */}
         <Route path="reviews" element={<ReviewsPage />} />
 
-        {/* Storefront Banners */}
+        {/* Storefront */}
         <Route path="banners" element={<BannersPage />} />
         <Route path="banners/new" element={<BannerFormPage />} />
         <Route path="banners/:id/edit" element={<BannerFormPage />} />
         <Route path="festival-offer" element={<FestivalOfferPage />} />
         <Route path="combos" element={<CombosPage />} />
+        <Route path="franchise" element={<FranchiseEnquiriesPage />} />
 
         {/* Operations */}
         <Route path="inventory" element={<InventoryPage />} />
         <Route path="coupons" element={<CouponsPage />} />
         <Route path="payments" element={<PaymentsPage />} />
         <Route path="reports" element={<ReportsPage />} />
+
+        {/* Administration */}
         <Route path="staff" element={<StaffPage />} />
+        <Route path="contact-leads" element={<ContactUsLeadsPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
 
+      {/* Fallback */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

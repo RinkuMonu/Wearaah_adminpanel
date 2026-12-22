@@ -89,6 +89,31 @@ const PLACEMENT_OPTIONS: Array<{ label: string; value: FestivalOfferPlacement }>
   { label: 'Above FAQ (Bottom)', value: 'before-faq' },
 ]
 
+function parseHexColor(hex: string): [number, number, number] | null {
+  const clean = hex.replace('#', '').trim()
+  if (clean.length === 3) {
+    const r = parseInt(clean[0] + clean[0], 16)
+    const g = parseInt(clean[1] + clean[1], 16)
+    const b = parseInt(clean[2] + clean[2], 16)
+    return Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b) ? null : [r, g, b]
+  }
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16)
+    const g = parseInt(clean.slice(2, 4), 16)
+    const b = parseInt(clean.slice(4, 6), 16)
+    return Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b) ? null : [r, g, b]
+  }
+  return null
+}
+
+function isLightColor(hex: string): boolean {
+  const rgb = parseHexColor(hex)
+  if (!rgb) return false
+  const [r, g, b] = rgb
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+  return luminance > 0.62
+}
+
 function toDatetimeLocalValue(iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
@@ -226,6 +251,12 @@ export function FestivalOfferPage() {
     )
   }
 
+  const resolvedBg = backgroundColor || '#000000'
+  const resolvedAccent = accentColor || '#ED1C24'
+  const isLightBg = !backgroundImage && isLightColor(resolvedBg)
+  const isLightAccent = isLightColor(resolvedAccent)
+  const accentTextColor = isLightAccent ? '#0f172a' : '#ffffff'
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -277,33 +308,45 @@ export function FestivalOfferPage() {
         </CardHeader>
         <CardContent>
           <div
-            className="relative overflow-hidden rounded-xl border-y-2 px-5 py-8 text-white transition-all sm:px-8 sm:py-10"
+            className="relative overflow-hidden rounded-xl border-y-2 px-5 py-8 transition-all sm:px-8 sm:py-10"
             style={{
-              backgroundColor: backgroundColor || '#000000',
-              borderColor: accentColor || '#ED1C24',
+              backgroundColor: resolvedBg,
+              borderColor: resolvedAccent,
+              color: isLightBg ? '#0f172a' : '#ffffff',
             }}
           >
             {backgroundImage && (
-              <div
-                className="absolute inset-0 bg-cover bg-center opacity-25 mix-blend-luminosity"
-                style={{ backgroundImage: `url("${backgroundImage}")` }}
-              />
+              <>
+                <div
+                  className="absolute inset-0 bg-cover bg-center"
+                  style={{ backgroundImage: `url("${backgroundImage}")` }}
+                />
+                <div className="absolute inset-0 bg-black/45" />
+              </>
             )}
             <div className="relative z-10 flex flex-col items-center justify-between gap-6 lg:flex-row">
               <div className="flex max-w-lg flex-col items-center text-center lg:items-start lg:text-left">
                 {badgeText && (
                   <div
-                    className="mb-3 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] uppercase tracking-[0.2em] text-white"
-                    style={{ backgroundColor: accentColor || '#ED1C24' }}
+                    className="mb-3 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] font-medium uppercase tracking-[0.2em]"
+                    style={{ backgroundColor: resolvedAccent, color: accentTextColor }}
                   >
                     <Clock className="h-3 w-3" />
                     <span>{badgeText}</span>
                   </div>
                 )}
-                <h2 className="mb-2 text-2xl font-normal uppercase tracking-[0.14em] text-white sm:text-3xl">
+                <h2
+                  className={`mb-2 text-2xl font-normal uppercase tracking-[0.14em] sm:text-3xl ${
+                    isLightBg ? 'text-slate-900' : 'text-white'
+                  }`}
+                >
                   {title || 'FESTIVAL OFFER'}
                 </h2>
-                <p className="text-xs font-light uppercase tracking-wider text-neutral-300 sm:text-sm">
+                <p
+                  className={`text-xs font-light uppercase tracking-wider sm:text-sm ${
+                    isLightBg ? 'text-slate-600' : 'text-neutral-200'
+                  }`}
+                >
                   {description}
                 </p>
               </div>
@@ -316,15 +359,38 @@ export function FestivalOfferPage() {
                   { label: 'Secs', value: countdown.seconds },
                 ].map((unit, i) => (
                   <div key={unit.label} className="flex items-center gap-2 sm:gap-3">
-                    {i > 0 && <span className="text-xl text-neutral-500">:</span>}
-                    <div className="flex min-w-[54px] flex-col items-center border border-neutral-800 bg-neutral-900/90 px-3 py-2.5 sm:min-w-[66px]">
+                    {i > 0 && (
+                      <span
+                        className={`text-xl ${
+                          isLightBg ? 'text-slate-400' : 'text-neutral-300'
+                        }`}
+                      >
+                        :
+                      </span>
+                    )}
+                    <div
+                      className={`flex min-w-[54px] flex-col items-center border px-3 py-2.5 sm:min-w-[66px] ${
+                        isLightBg
+                          ? 'border-slate-200 bg-white/95 shadow-2xs'
+                          : 'border-white/15 bg-black/55 backdrop-blur-xs'
+                      }`}
+                    >
                       <span
                         className="text-2xl font-normal tabular-nums sm:text-3xl"
-                        style={{ color: accentColor || '#ED1C24' }}
+                        style={{
+                          color:
+                            isLightBg && isLightAccent
+                              ? '#0f172a'
+                              : resolvedAccent,
+                        }}
                       >
                         {String(unit.value).padStart(2, '0')}
                       </span>
-                      <span className="mt-1 text-[9px] uppercase tracking-widest text-neutral-400">
+                      <span
+                        className={`mt-1 text-[9px] uppercase tracking-widest ${
+                          isLightBg ? 'text-slate-500' : 'text-neutral-300'
+                        }`}
+                      >
                         {unit.label}
                       </span>
                     </div>
@@ -333,8 +399,8 @@ export function FestivalOfferPage() {
               </div>
 
               <div
-                className="inline-flex min-h-[42px] items-center justify-center px-6 py-2.5 text-center text-xs font-medium uppercase tracking-[0.15em] text-white"
-                style={{ backgroundColor: accentColor || '#ED1C24' }}
+                className="inline-flex min-h-[42px] items-center justify-center px-6 py-2.5 text-center text-xs font-medium uppercase tracking-[0.15em] shadow-2xs"
+                style={{ backgroundColor: resolvedAccent, color: accentTextColor }}
               >
                 {ctaText || 'Shop Now'} &rarr;
               </div>
@@ -503,6 +569,15 @@ export function FestivalOfferPage() {
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                   Optional Background Image
                 </label>
+                {backgroundImage && (
+                  <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
+                    <img
+                      src={backgroundImage}
+                      alt="Festival background preview"
+                      className="h-24 w-full object-cover"
+                    />
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800">
                     <ImagePlus className="h-4 w-4" />

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eye } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -14,6 +14,7 @@ import {
 } from '@/components/common'
 import { useDebounce } from '@/hooks/useDebounce'
 import { orderService } from '@/services/orderService'
+import { useToastStore } from '@/store/useToastStore'
 import type { Order, OrderStatus, PaymentStatus } from '@/types'
 import { cn, formatCurrency, formatDateTime } from '@/utils/format'
 
@@ -28,6 +29,8 @@ const ORDER_TABS: Array<{ label: string; value: OrderStatus | 'all' }> = [
 
 export function OrdersListPage() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const addToast = useToastStore((s) => s.addToast)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 250)
   const [status, setStatus] = useState<OrderStatus | 'all'>('all')
@@ -44,6 +47,21 @@ export function OrdersListPage() {
         page,
         pageSize: 6,
       }),
+  })
+
+  const quickFulfillmentMutation = useMutation({
+    mutationFn: ({ id, nextStatus }: { id: string; nextStatus: OrderStatus }) =>
+      orderService.updateStatus(id, nextStatus),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] })
+      addToast({ variant: 'success', title: 'Fulfillment status updated' })
+    },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to update fulfillment',
+      })
+    },
   })
 
   const columns: ColumnDef<Order>[] = [
@@ -80,7 +98,33 @@ export function OrdersListPage() {
     {
       key: 'status',
       header: 'Fulfillment',
-      render: (row) => <StatusBadge status={row.status} />,
+      render: (row) => (
+        <div
+          className="flex items-center gap-2"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <StatusBadge status={row.status} />
+          <select
+            aria-label={`Change fulfillment for ${row.orderNumber}`}
+            value={row.status}
+            disabled={quickFulfillmentMutation.isPending}
+            onChange={(e) =>
+              quickFulfillmentMutation.mutate({
+                id: row.id,
+                nextStatus: e.target.value as OrderStatus,
+              })
+            }
+            className="cursor-pointer rounded-md border border-slate-200 bg-white px-1.5 py-1 text-[11px] text-slate-700 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <option value="pending">Pending</option>
+            <option value="processing">Processing</option>
+            <option value="shipped">Shipped</option>
+            <option value="delivered">Delivered</option>
+            <option value="return_requested">Return Requested</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+      ),
     },
     {
       key: 'payment',

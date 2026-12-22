@@ -31,12 +31,16 @@ export interface BackendOrder {
   orderStatus?: string
   paymentStatus?: string
   paymentMethod?: string
+  isPaid?: boolean
   gatewayAmount?: number
+  finalAmoutAfterCoinDeliverycharges?: number
   totalAmount?: number
   subtotal?: number
   shippingFee?: number
   tax?: number
   discount?: number
+  carrier?: string
+  trackingNumber?: string
   items?: BackendOrderItem[]
   shippingAddress?: {
     fullName?: string
@@ -97,17 +101,21 @@ function toBackendOrderStatus(status: OrderStatus): string {
   }
 }
 
-function mapPaymentStatus(status?: string): PaymentStatus {
-  if (status === 'paid' || status === 'pending' || status === 'failed' || status === 'refunded') {
+function mapPaymentStatus(status?: string, isPaid?: boolean): PaymentStatus {
+  if (status === 'paid' || status === 'refunded' || status === 'failed') {
     return status
   }
+  if (isPaid) return 'paid'
+  if (status === 'pending') return 'pending'
   return 'pending'
 }
 
 export function mapBackendOrder(o: BackendOrder): Order {
   const customerObj = typeof o.customerId === 'object' && o.customerId !== null ? o.customerId : null
   const customerId = customerObj?._id ?? (typeof o.customerId === 'string' ? o.customerId : '')
-  const total = Number(o.gatewayAmount ?? o.totalAmount ?? o.subtotal ?? 0)
+  const total = Number(
+    o.totalAmount ?? o.finalAmoutAfterCoinDeliverycharges ?? o.gatewayAmount ?? o.subtotal ?? 0,
+  )
   const subtotal = Number(o.subtotal ?? total)
 
   return {
@@ -117,9 +125,11 @@ export function mapBackendOrder(o: BackendOrder): Order {
     customerName: customerObj?.name || o.shippingAddress?.fullName || 'Customer',
     customerEmail: customerObj?.email || (customerObj?.mobile ? String(customerObj.mobile) : ''),
     status: mapOrderStatus(o.orderStatus),
-    paymentStatus: mapPaymentStatus(o.paymentStatus),
-    paymentMethod: 'UPI',
+    paymentStatus: mapPaymentStatus(o.paymentStatus, o.isPaid),
+    paymentMethod: (o.paymentMethod as Order['paymentMethod']) || 'UPI',
     shippingMethod: 'Standard',
+    carrier: o.carrier || undefined,
+    trackingNumber: o.trackingNumber || undefined,
     subtotal,
     shippingCost: Number(o.shippingFee ?? 0),
     tax: Number(o.tax ?? 0),
@@ -195,20 +205,34 @@ export const orderService = {
   async updateStatus(
     id: string,
     status: OrderStatus,
-    _trackingNumber?: string,
-    _carrier?: string,
+    trackingNumber?: string,
+    carrier?: string,
+    paymentStatus?: PaymentStatus,
   ): Promise<Order> {
+    const body: Record<string, unknown> = {
+      orderStatus: toBackendOrderStatus(status),
+    }
+    if (trackingNumber !== undefined) body.trackingNumber = trackingNumber
+    if (carrier !== undefined) body.carrier = carrier
+    if (paymentStatus && paymentStatus !== 'partially_refunded') {
+      body.paymentStatus = paymentStatus
+    }
     const { data } = await apiClient.put<{ success: boolean; order: BackendOrder }>(
       `/admin/orders/${id}/status`,
-      { orderStatus: toBackendOrderStatus(status) },
+      body,
     )
     return mapBackendOrder(data.order)
   },
 
-  async processRefund(id: string, _amount: number, reason: string): Promise<Order> {
+  async processRefund(id: string, amount: number, reason: string): Promise<Order> {
     const { data } = await apiClient.put<{ success: boolean; order: BackendOrder }>(
       `/admin/orders/${id}/status`,
-      { orderStatus: 'returned', cancelReason: reason },
+      {
+        orderStatus: 'returned',
+        paymentStatus: 'refunded',
+        refundAmount: amount,
+        cancelReason: reason,
+      },
     )
     return mapBackendOrder(data.order)
   },

@@ -31,7 +31,9 @@ export function PaymentsPage() {
       !q ||
       t.transactionId.toLowerCase().includes(q) ||
       t.orderNumber.toLowerCase().includes(q) ||
-      t.customerName.toLowerCase().includes(q)
+      t.customerName.toLowerCase().includes(q) ||
+      (t.customerEmail || '').toLowerCase().includes(q) ||
+      (t.productsSummary || '').toLowerCase().includes(q)
     const matchesStatus = status === 'all' || t.status === status
     return matchesSearch && matchesStatus
   })
@@ -71,16 +73,34 @@ export function PaymentsPage() {
     },
     {
       key: 'customer',
-      header: 'Customer',
-      render: (row) => <span className="text-xs font-medium">{row.customerName}</span>,
+      header: 'Customer & Items',
+      render: (row) => (
+        <div className="max-w-[220px]">
+          <p className="text-xs font-medium text-slate-900 dark:text-slate-100">{row.customerName}</p>
+          {row.customerEmail && (
+            <p className="truncate text-[11px] text-slate-400">{row.customerEmail}</p>
+          )}
+          {typeof row.itemsCount === 'number' && (
+            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400" title={row.productsSummary}>
+              {row.itemsCount} product{row.itemsCount === 1 ? '' : 's'}
+              {row.productsSummary ? ` • ${row.productsSummary}` : ''}
+            </p>
+          )}
+        </div>
+      ),
     },
     {
       key: 'method',
       header: 'Method & Gateway',
       render: (row) => (
-        <div>
+        <div className="max-w-[200px]">
           <p className="text-xs font-medium text-slate-800 dark:text-slate-200">{row.method}</p>
           <p className="text-[11px] text-slate-400">{row.gateway}</p>
+          {row.responseMessage && (
+            <p className="truncate text-[11px] text-slate-400" title={row.responseMessage}>
+              {row.responseMessage}
+            </p>
+          )}
         </div>
       ),
     },
