@@ -34,6 +34,12 @@ export function ProductVideoUploadPage() {
   const [fileError, setFileError] = useState('')
   const [dragActive, setDragActive] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const bannerFileInputRef = useRef<HTMLInputElement>(null)
+  const [bannerVideoFile, setBannerVideoFile] = useState<File | null>(null)
+  const [bannerFileError, setBannerFileError] = useState('')
+  const [bannerDragActive, setBannerDragActive] = useState(false)
+  const [bannerUploadedVideoUrl, setBannerUploadedVideoUrl] = useState('')
+  const [bannerUploadedVideoName, setBannerUploadedVideoName] = useState('')
 
   // Load products
   const {
@@ -175,6 +181,43 @@ export function ProductVideoUploadPage() {
       })
     },
   })
+
+  const addBannerVideo = (files: File[]) => {
+    if (!files.length) return
+    const allowedExtension = /\.(mp4|mov|webm|m4v|ogv|ogg)$/i
+    const invalidFile = files.some(
+      (file) => !file.type.startsWith('video/') && !allowedExtension.test(file.name),
+    )
+    if (invalidFile) {
+      setBannerFileError('Please select a valid video file (MP4, MOV, WEBM, M4V, OGG).')
+      return
+    }
+    setBannerFileError('')
+    setBannerVideoFile(files[0])
+  }
+
+  const handleBannerFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    addBannerVideo(Array.from(event.target.files ?? []))
+    event.target.value = ''
+  }
+
+  const showUploadedBannerVideo = () => {
+    if (!bannerVideoFile) {
+      setBannerFileError('Please select a banner video first.')
+      return
+    }
+    if (bannerUploadedVideoUrl) {
+      URL.revokeObjectURL(bannerUploadedVideoUrl)
+    }
+    setBannerUploadedVideoUrl(URL.createObjectURL(bannerVideoFile))
+    setBannerUploadedVideoName(bannerVideoFile.name)
+    setBannerFileError('')
+    addToast({
+      variant: 'success',
+      title: 'Banner video added',
+      description: 'The selected video is shown in the preview below.',
+    })
+  }
 
   const uploadedCount = videoQueries.filter((q) => Boolean(q.data?.url)).length
 
@@ -487,6 +530,140 @@ export function ProductVideoUploadPage() {
                 : 'Upload Video'}
             </Button>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* HOMEPAGE BANNER VIDEO OPTION */}
+      <Card>
+        <CardContent className="space-y-5 p-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+              <Video className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                Add Banner Section Video on Home Page
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Upload an MP4, MOV, WEBM, M4V, or OGG video for the home page banner section.
+              </p>
+            </div>
+          </div>
+
+          <input
+            ref={bannerFileInputRef}
+            type="file"
+            accept="video/mp4,video/quicktime,video/webm,video/x-m4v,video/ogg,.mp4,.mov,.webm,.m4v,.ogv,.ogg"
+            onChange={handleBannerFileChange}
+            className="hidden"
+          />
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault()
+              setBannerDragActive(true)
+            }}
+            onDragLeave={() => setBannerDragActive(false)}
+            onDrop={(e) => {
+              e.preventDefault()
+              setBannerDragActive(false)
+              addBannerVideo(Array.from(e.dataTransfer.files ?? []))
+            }}
+            onClick={() => bannerFileInputRef.current?.click()}
+            className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition ${
+              bannerDragActive
+                ? 'border-brand-500 bg-brand-50/60 dark:bg-brand-500/10'
+                : 'border-slate-300 bg-slate-50/70 hover:border-brand-400 dark:border-slate-700 dark:bg-slate-950/40'
+            }`}
+          >
+            <Upload className="mb-3 h-8 w-8 text-brand-600 dark:text-brand-400" />
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+              Click or drag &amp; drop a banner video here
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Supports MP4, MOV, WEBM, M4V, OGG
+            </p>
+          </div>
+
+          {bannerFileError && (
+            <p className="text-xs text-rose-600 dark:text-rose-400">{bannerFileError}</p>
+          )}
+
+          {bannerVideoFile && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-800">
+              <div className="flex min-w-0 items-center gap-2">
+                <FileVideo className="h-4 w-4 shrink-0 text-brand-600" />
+                <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                  {bannerVideoFile.name}
+                </span>
+                <span className="shrink-0 text-slate-400">
+                  ({(bannerVideoFile.size / (1024 * 1024)).toFixed(1)} MB)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setBannerVideoFile(null)
+                  if (bannerUploadedVideoUrl) {
+                    URL.revokeObjectURL(bannerUploadedVideoUrl)
+                    setBannerUploadedVideoUrl('')
+                    setBannerUploadedVideoName('')
+                  }
+                }}
+                className="rounded p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          {bannerUploadedVideoUrl && (
+            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Video className="h-4 w-4 shrink-0 text-brand-600" />
+                  <span className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">
+                    Uploaded banner video: {bannerUploadedVideoName}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    URL.revokeObjectURL(bannerUploadedVideoUrl)
+                    setBannerUploadedVideoUrl('')
+                    setBannerUploadedVideoName('')
+                    setBannerVideoFile(null)
+                  }}
+                  className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 cursor-pointer"
+                  title="Remove banner video"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+              <video
+                src={bannerUploadedVideoUrl}
+                controls
+                playsInline
+                preload="metadata"
+                className="aspect-video max-h-[320px] w-full bg-black object-contain"
+              >
+                Your browser does not support video playback.
+              </video>
+            </div>
+          )}
+
+          {!bannerUploadedVideoUrl && (
+            <div className="flex justify-end">
+              <Button
+                variant="primary"
+                disabled={!bannerVideoFile}
+                leftIcon={<Upload className="h-4 w-4" />}
+                onClick={showUploadedBannerVideo}
+              >
+                Upload Banner Video
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -912,7 +912,7 @@ export function ProductFormPage() {
                       {...register('isFiftyPercentDiscount')}
                       className="h-3.5 w-3.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                     />
-                    <span>50% Discount</span>
+                    <span>50% Off</span>
                   </label>
                 </div>
               </div>
