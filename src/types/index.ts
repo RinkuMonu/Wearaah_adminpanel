@@ -364,6 +364,9 @@ export interface StoreSettings {
     expressRate: number
     internationalEnabled: boolean
     defaultCarrier: string
+    estimatedStandardDays?: number
+    estimatedExpressDays?: number
+    serviceablePincodes?: string[]
   }
   tax: {
     taxEnabled: boolean
@@ -376,6 +379,15 @@ export interface StoreSettings {
     paypalEnabled: boolean
     codEnabled: boolean
     autoCapture: boolean
+    upiEnabled?: boolean
+    cardPaymentsEnabled?: boolean
+  }
+  returns?: {
+    returnWindowDays?: number
+    exchangesEnabled?: boolean
+    refundMethod?: string
+    cancellationWindowHours?: number
+    returnConditions?: string
   }
   notifications: {
     orderConfirmationEmail: boolean
