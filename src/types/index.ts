@@ -465,6 +465,8 @@ export interface StorefrontBanner {
   id: string
   title: string
   description?: string
+  category?: string
+  clothingItem?: string
   bannerType: BannerType
   desktopImage: string
   mobileImage: string
