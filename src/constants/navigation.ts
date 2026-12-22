@@ -41,7 +41,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
       { label: 'Products', path: '/products', iconName: 'Package' },
       { label: 'Product Videos', path: '/products/videos', iconName: 'Video' },
       { label: 'Rack Products', path: '/products/rack-products', iconName: 'Layers' },
-      { label: 'Orders', path: '/orders', iconName: 'ShoppingCart', badge: '6' },
+      { label: 'Orders', path: '/orders', iconName: 'ShoppingCart' },
       { label: 'Customers', path: '/customers', iconName: 'Users' },
       { label: 'Reviews & Ratings', path: '/reviews', iconName: 'Star' },
       { label: 'Inventory', path: '/inventory', iconName: 'Warehouse' },

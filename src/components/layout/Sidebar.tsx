@@ -20,8 +20,10 @@ import {
   Warehouse,
   X,
 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { NavLink } from 'react-router-dom'
 import { SIDEBAR_NAV_GROUPS, type NavItem } from '@/constants/navigation'
+import { orderService } from '@/services/orderService'
 import { useLayoutStore } from '@/store/useLayoutStore'
 import { cn } from '@/utils/format'
 
@@ -45,6 +47,12 @@ const ICON_MAP: Record<NavItem['iconName'], typeof LayoutDashboard> = {
 }
 
 function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  const { data: ordersSummary } = useQuery({
+    queryKey: ['orders', 'sidebar-count'],
+    queryFn: () => orderService.list({ page: 1, pageSize: 1 }),
+    staleTime: 30_000,
+  })
+
   return (
     <div className="flex h-full flex-col bg-white dark:bg-slate-900">
       {/* Brand */}
@@ -104,6 +112,12 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
 
             {group.items.map((item) => {
               const Icon = ICON_MAP[item.iconName]
+              const badge =
+                item.path === '/orders'
+                  ? ordersSummary !== undefined
+                    ? String(ordersSummary.total)
+                    : undefined
+                  : item.badge
 
               return (
                 <NavLink
@@ -133,7 +147,7 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                         <>
                           <span className="flex-1 truncate">{item.label}</span>
 
-                          {item.badge && (
+                          {badge && (
                             <span
                               className={cn(
                                 'rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
@@ -142,7 +156,7 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                                   : 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300',
                               )}
                             >
-                              {item.badge}
+                              {badge}
                             </span>
                           )}
                         </>
