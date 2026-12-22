@@ -30,6 +30,8 @@ import type { BannerPlacement, BannerType, StorefrontBanner } from '@/types'
 interface BannerFormState {
   title: string
   description: string
+  category: string
+  clothingItem: string
   bannerType: BannerType
   desktopImage: string
   mobileImage: string
@@ -185,6 +187,8 @@ function BannerFormInner({
   const [form, setForm] = useState<BannerFormState>({
     title: initialBanner?.title ?? '',
     description: initialBanner?.description ?? '',
+    category: initialBanner?.category ?? '',
+    clothingItem: initialBanner?.clothingItem ?? '',
     bannerType: initialBanner?.bannerType ?? 'hero',
     desktopImage: initialBanner?.desktopImage ?? '',
     mobileImage: initialBanner?.mobileImage ?? '',
@@ -207,14 +211,22 @@ function BannerFormInner({
   const [previewOpen, setPreviewOpen] = useState(false)
 
   const isLoginBanner = form.placement === 'login_banner'
+  const isCategoryPageBanner = form.placement === 'category_page'
 
   const saveMutation = useMutation({
     mutationFn: () => {
+      const payload = isCategoryPageBanner
+        ? {
+          ...form,
+          title: [form.category, form.clothingItem].filter(Boolean).join(' - '),
+        }
+        : form
+
       if (isEdit && bannerId) {
-        return bannerService.update(bannerId, form)
+        return bannerService.update(bannerId, payload)
       }
 
-      return bannerService.create(form)
+      return bannerService.create(payload)
     },
 
     onSuccess: () => {
@@ -255,15 +267,25 @@ function BannerFormInner({
 
     const nextErrors: Partial<Record<keyof BannerFormState, string>> = {}
 
-    if (!isLoginBanner && !form.title.trim()) {
+    if (!isLoginBanner && !isCategoryPageBanner && !form.title.trim()) {
       nextErrors.title = 'Banner title is required.'
     }
 
-    if (!form.desktopImage) {
-      nextErrors.desktopImage = 'Desktop banner image is required.'
+    if (isCategoryPageBanner && !form.category.trim()) {
+      nextErrors.category = 'Category is required.'
     }
 
-    if (!isLoginBanner && !form.mobileImage) {
+    if (isCategoryPageBanner && !form.clothingItem.trim()) {
+      nextErrors.clothingItem = 'Clothing item is required.'
+    }
+
+    if (!form.desktopImage) {
+      nextErrors.desktopImage = isCategoryPageBanner
+        ? 'Category photo is required.'
+        : 'Desktop banner image is required.'
+    }
+
+    if (!isLoginBanner && !isCategoryPageBanner && !form.mobileImage) {
       nextErrors.mobileImage = 'Mobile banner image is required.'
     }
 
@@ -355,39 +377,99 @@ function BannerFormInner({
 
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <InputField
-                    label="Banner Title"
-                    required
-                    placeholder="e.g. Winter Merino Tailoring Hero"
-                    value={form.title}
-                    error={errors.title}
-                    onChange={(e) => {
-                      clearError('title')
-                      setForm({ ...form, title: e.target.value })
-                    }}
-                  />
+                  {isCategoryPageBanner ? (
+                    <>
+                      <InputField
+                        label="Category"
+                        required
+                        placeholder="e.g. Men"
+                        value={form.category}
+                        error={errors.category}
+                        onChange={(e) => {
+                          clearError('category')
+                          setForm({ ...form, category: e.target.value })
+                        }}
+                      />
 
-                  <SelectField
-                    label="Banner Type"
-                    value={form.bannerType}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        bannerType: e.target.value as BannerType,
-                      })
-                    }
-                    options={BANNER_TYPE_OPTIONS}
-                  />
+                      <InputField
+                        label="Clothing Item"
+                        required
+                        placeholder="e.g. Shirts"
+                        value={form.clothingItem}
+                        error={errors.clothingItem}
+                        onChange={(e) => {
+                          clearError('clothingItem')
+                          setForm({ ...form, clothingItem: e.target.value })
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <InputField
+                        label="Banner Title"
+                        required
+                        placeholder="e.g. Winter Merino Tailoring Hero"
+                        value={form.title}
+                        error={errors.title}
+                        onChange={(e) => {
+                          clearError('title')
+                          setForm({ ...form, title: e.target.value })
+                        }}
+                      />
+
+                      <SelectField
+                        label="Banner Type"
+                        value={form.bannerType}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            bannerType: e.target.value as BannerType,
+                          })
+                        }
+                        options={BANNER_TYPE_OPTIONS}
+                      />
+                    </>
+                  )}
                 </div>
 
-                <TextareaField
-                  label="Internal Description"
-                  placeholder="Notes about this campaign or target collection..."
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm({ ...form, description: e.target.value })
-                  }
-                />
+                {isCategoryPageBanner ? (
+                  <ImageUploadBox
+                    label="Category Photo"
+                    hint="Upload one image for this category banner"
+                    aspectClass="aspect-[16/7]"
+                    value={form.desktopImage}
+                    error={errors.desktopImage}
+                    onChange={(val) => {
+                      clearError('desktopImage')
+                      setForm({
+                        ...form,
+                        desktopImage: val,
+                        mobileImage: val,
+                      })
+                    }}
+                    onError={(msg) => {
+                      setErrors((prev) => ({
+                        ...prev,
+                        desktopImage: msg,
+                      }))
+
+                      addToast({
+                        variant: 'error',
+                        title: 'Invalid category photo',
+                        description: msg,
+                      })
+                    }}
+                  />
+                ) : (
+                  <TextareaField
+                    label="Internal Description"
+                    placeholder="Notes about this campaign or target collection..."
+                    value={form.description}
+                    onChange={(e) =>
+                      setForm({ ...form, description: e.target.value })
+                    }
+                  />
+                )}
               </CardContent>
             </Card>
           )}
@@ -552,77 +634,79 @@ function BannerFormInner({
         </div>
 
         {/* Full-width banner artwork */}
-        <div className="space-y-6 lg:col-span-3">
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>Banner Images</CardTitle>
-                <CardDescription>
-                  Upload separate artwork for desktop and mobile viewports
-                </CardDescription>
-              </div>
-            </CardHeader>
+        {!isCategoryPageBanner && (
+          <div className="space-y-6 lg:col-span-3">
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Banner Images</CardTitle>
+                  <CardDescription>
+                    Upload separate artwork for desktop and mobile viewports
+                  </CardDescription>
+                </div>
+              </CardHeader>
 
-            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/30">
-                <ImageUploadBox
-                  label="Mobile Banner Image"
-                  hint={
-                    isLoginBanner
-                      ? 'Optional • Recommended: 750×1000'
-                      : 'Recommended: 750×1000'
-                  }
-                  aspectClass="aspect-[3/4]"
-                  required={!isLoginBanner}
-                  value={form.mobileImage}
-                  error={errors.mobileImage}
-                  onChange={(val) => {
-                    clearError('mobileImage')
-                    setForm({ ...form, mobileImage: val })
-                  }}
-                  onError={(msg) => {
-                    setErrors((prev) => ({
-                      ...prev,
-                      mobileImage: msg,
-                    }))
+              <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/30">
+                  <ImageUploadBox
+                    label="Mobile Banner Image"
+                    hint={
+                      isLoginBanner
+                        ? 'Optional • Recommended: 750×1000'
+                        : 'Recommended: 750×1000'
+                    }
+                    aspectClass="aspect-[3/4]"
+                    required={!isLoginBanner}
+                    value={form.mobileImage}
+                    error={errors.mobileImage}
+                    onChange={(val) => {
+                      clearError('mobileImage')
+                      setForm({ ...form, mobileImage: val })
+                    }}
+                    onError={(msg) => {
+                      setErrors((prev) => ({
+                        ...prev,
+                        mobileImage: msg,
+                      }))
 
-                    addToast({
-                      variant: 'error',
-                      title: 'Invalid mobile image',
-                      description: msg,
-                    })
-                  }}
-                />
-              </div>
+                      addToast({
+                        variant: 'error',
+                        title: 'Invalid mobile image',
+                        description: msg,
+                      })
+                    }}
+                  />
+                </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/30">
-                <ImageUploadBox
-                  label="Desktop Banner Image"
-                  hint="Recommended: 1600×600"
-                  aspectClass="aspect-[16/7]"
-                  value={form.desktopImage}
-                  error={errors.desktopImage}
-                  onChange={(val) => {
-                    clearError('desktopImage')
-                    setForm({ ...form, desktopImage: val })
-                  }}
-                  onError={(msg) => {
-                    setErrors((prev) => ({
-                      ...prev,
-                      desktopImage: msg,
-                    }))
+                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/30">
+                  <ImageUploadBox
+                    label="Desktop Banner Image"
+                    hint="Recommended: 1600×600"
+                    aspectClass="aspect-[16/7]"
+                    value={form.desktopImage}
+                    error={errors.desktopImage}
+                    onChange={(val) => {
+                      clearError('desktopImage')
+                      setForm({ ...form, desktopImage: val })
+                    }}
+                    onError={(msg) => {
+                      setErrors((prev) => ({
+                        ...prev,
+                        desktopImage: msg,
+                      }))
 
-                    addToast({
-                      variant: 'error',
-                      title: 'Invalid desktop image',
-                      description: msg,
-                    })
-                  }}
-                />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+                      addToast({
+                        variant: 'error',
+                        title: 'Invalid desktop image',
+                        description: msg,
+                      })
+                    }}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </form>
 
       <BannerPreviewModal

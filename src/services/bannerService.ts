@@ -30,6 +30,8 @@ interface BackendBanner {
   _id: string
   bannerName?: string
   description?: string
+  category?: string
+  clothingItem?: string
   heading?: string
   subheading?: string
   hideOverlayContent?: boolean
@@ -131,6 +133,8 @@ function mapBanner(b: BackendBanner): StorefrontBanner {
     id: b._id,
     title: b.bannerName || 'Untitled Banner',
     description: b.description || '',
+    category: b.category || '',
+    clothingItem: b.clothingItem || '',
     bannerType,
     desktopImage: imgUrl,
     mobileImage: imgUrl,
@@ -374,6 +378,14 @@ export const bannerService = {
       formData.append('description', payload.description)
     }
 
+    if (payload.category) {
+      formData.append('category', payload.category)
+    }
+
+    if (payload.clothingItem) {
+      formData.append('clothingItem', payload.clothingItem)
+    }
+
     if (payload.heading) {
       formData.append('heading', payload.heading)
     }
@@ -397,9 +409,6 @@ export const bannerService = {
     if (payload.endDate) {
       formData.append('endDate', payload.endDate)
     }
-
-    // Category is intentionally not attached.
-    // Backend category is optional and defaults to null.
 
     const image =
       payload.desktopImage || payload.mobileImage
@@ -434,6 +443,14 @@ export const bannerService = {
 
     if (payload.description !== undefined) {
       formData.append('description', payload.description)
+    }
+
+    if (payload.category !== undefined) {
+      formData.append('category', payload.category)
+    }
+
+    if (payload.clothingItem !== undefined) {
+      formData.append('clothingItem', payload.clothingItem)
     }
 
     if (payload.heading !== undefined) {
