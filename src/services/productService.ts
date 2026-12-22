@@ -15,13 +15,50 @@ import type {
 } from '@/types'
 
 const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '')
+const LIVE_MEDIA_ORIGIN = 'https://api.wearaah.com'
 
 export function resolveMediaUrl(path?: string): string {
   if (!path) return ''
-  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
-    return path
+  let cleaned = path.trim().replace(/\\/g, '/')
+  if (!cleaned) return ''
+  if (cleaned.startsWith('data:') || cleaned.startsWith('blob:')) {
+    return cleaned
   }
-  return `${BACKEND_ORIGIN}${path.startsWith('/') ? path : `/${path}`}`
+  cleaned = cleaned.replace(/^https?:\/\/[^/]+\/api\/uploads\//i, '/uploads/')
+  if (cleaned.startsWith('http://') || cleaned.startsWith('https://')) {
+    return cleaned
+  }
+  if (/^\d+-[^/]+$/i.test(cleaned)) {
+    cleaned = `/uploads/${cleaned}`
+  }
+  return `${BACKEND_ORIGIN}${cleaned.startsWith('/') ? cleaned : `/${cleaned}`}`
+}
+
+/**
+ * When running locally against the shared MongoDB database, files uploaded on
+ * production are not present in local `uploads/`. Fall back to the live origin once.
+ */
+export function tryLiveUploadFallback(
+  target: HTMLImageElement | HTMLVideoElement,
+): boolean {
+  if (target.dataset.liveUploadTried === 'true') return false
+  const src = target.getAttribute('src') || target.currentSrc || target.src || ''
+  if (!src) return false
+  const uploadIdx = src.toLowerCase().indexOf('/uploads/')
+  if (uploadIdx === -1) return false
+  const isLocal =
+    /localhost|127\.0\.0\.1/i.test(src) ||
+    (typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
+  if (!isLocal) return false
+
+  target.dataset.liveUploadTried = 'true'
+  const liveUrl = `${LIVE_MEDIA_ORIGIN}${src.slice(uploadIdx)}`
+  if (target.src !== liveUrl) {
+    target.src = liveUrl
+    return true
+  }
+  return false
 }
 
 export interface ProductQueryParams {

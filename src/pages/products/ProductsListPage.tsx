@@ -14,7 +14,7 @@ import {
   type ColumnDef,
 } from '@/components/common'
 import { useDebounce } from '@/hooks/useDebounce'
-import { productService } from '@/services/productService'
+import { productService, tryLiveUploadFallback } from '@/services/productService'
 import { useToastStore } from '@/store/useToastStore'
 import type { Product, ProductStatus } from '@/types'
 import { formatCurrency } from '@/utils/format'
@@ -368,6 +368,7 @@ export function ProductsListPage() {
                     src={cat.imageUrl}
                     alt={cat.name}
                     onError={(e) => {
+                      if (tryLiveUploadFallback(e.currentTarget)) return
                       e.currentTarget.style.display = 'none'
                       const fallback = e.currentTarget.nextElementSibling as HTMLElement | null
                       if (fallback) fallback.style.display = 'flex'
