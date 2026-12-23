@@ -133,8 +133,8 @@ function mapBanner(b: BackendBanner): StorefrontBanner {
     id: b._id,
     title: b.bannerName || 'Untitled Banner',
     description: b.description || '',
-    category: b.category || '',
-    clothingItem: b.clothingItem || '',
+    category: b.subheading || b.category || 'Menswear',
+    clothingItem: b.heading || b.clothingItem || '',
     bannerType,
     desktopImage: imgUrl,
     mobileImage: imgUrl,
@@ -378,20 +378,19 @@ export const bannerService = {
       formData.append('description', payload.description)
     }
 
-    if (payload.category) {
+    if (payload.category && /^[a-f\d]{24}$/i.test(payload.category)) {
       formData.append('category', payload.category)
     }
 
-    if (payload.clothingItem) {
-      formData.append('clothingItem', payload.clothingItem)
+    const resolvedHeading = payload.clothingItem?.trim() || payload.heading?.trim() || ''
+    const resolvedSubheading = payload.category?.trim() || payload.subheading?.trim() || ''
+
+    if (resolvedHeading) {
+      formData.append('heading', resolvedHeading)
     }
 
-    if (payload.heading) {
-      formData.append('heading', payload.heading)
-    }
-
-    if (payload.subheading) {
-      formData.append('subheading', payload.subheading)
+    if (resolvedSubheading) {
+      formData.append('subheading', resolvedSubheading)
     }
 
     if (payload.ctaText) {
@@ -445,20 +444,21 @@ export const bannerService = {
       formData.append('description', payload.description)
     }
 
-    if (payload.category !== undefined) {
+    if (payload.category !== undefined && /^[a-f\d]{24}$/i.test(payload.category)) {
       formData.append('category', payload.category)
     }
 
-    if (payload.clothingItem !== undefined) {
-      formData.append('clothingItem', payload.clothingItem)
+    const resolvedHeading =
+      payload.clothingItem !== undefined ? payload.clothingItem.trim() : payload.heading?.trim()
+    const resolvedSubheading =
+      payload.category !== undefined ? payload.category.trim() : payload.subheading?.trim()
+
+    if (resolvedHeading !== undefined) {
+      formData.append('heading', resolvedHeading)
     }
 
-    if (payload.heading !== undefined) {
-      formData.append('heading', payload.heading)
-    }
-
-    if (payload.subheading !== undefined) {
-      formData.append('subheading', payload.subheading)
+    if (resolvedSubheading !== undefined) {
+      formData.append('subheading', resolvedSubheading)
     }
 
     if (payload.hideOverlayContent !== undefined) {

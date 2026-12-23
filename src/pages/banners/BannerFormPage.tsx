@@ -19,6 +19,8 @@ import {
 import { BannerPreviewModal } from '@/pages/banners/BannerPreviewModal'
 import {
   BANNER_TYPE_OPTIONS,
+  CLOTHING_ITEM_OPTIONS,
+  DEFAULT_BANNER_CATEGORY,
   isSupportedBannerImage,
   PLACEMENT_OPTIONS,
   readBannerFileAsDataUrl,
@@ -187,7 +189,7 @@ function BannerFormInner({
   const [form, setForm] = useState<BannerFormState>({
     title: initialBanner?.title ?? '',
     description: initialBanner?.description ?? '',
-    category: initialBanner?.category ?? '',
+    category: initialBanner?.category || DEFAULT_BANNER_CATEGORY,
     clothingItem: initialBanner?.clothingItem ?? '',
     bannerType: initialBanner?.bannerType ?? 'hero',
     desktopImage: initialBanner?.desktopImage ?? '',
@@ -215,12 +217,20 @@ function BannerFormInner({
 
   const saveMutation = useMutation({
     mutationFn: () => {
-      const payload = isCategoryPageBanner
-        ? {
-          ...form,
-          title: [form.category, form.clothingItem].filter(Boolean).join(' - '),
-        }
-        : form
+      const resolvedCategory = form.category.trim() || DEFAULT_BANNER_CATEGORY
+      const resolvedClothingItem = form.clothingItem.trim()
+      const payload: BannerFormState = {
+        ...form,
+        category: resolvedCategory,
+        clothingItem: resolvedClothingItem,
+        heading: resolvedClothingItem,
+        subheading: resolvedCategory,
+        hideOverlayContent: false,
+        title:
+          isCategoryPageBanner || !form.title.trim()
+            ? [resolvedCategory, resolvedClothingItem].filter(Boolean).join(' - ')
+            : form.title.trim(),
+      }
 
       if (isEdit && bannerId) {
         return bannerService.update(bannerId, payload)
@@ -269,10 +279,6 @@ function BannerFormInner({
 
     if (!isLoginBanner && !isCategoryPageBanner && !form.title.trim()) {
       nextErrors.title = 'Banner title is required.'
-    }
-
-    if (isCategoryPageBanner && !form.category.trim()) {
-      nextErrors.category = 'Category is required.'
     }
 
     if (isCategoryPageBanner && !form.clothingItem.trim()) {
@@ -376,61 +382,33 @@ function BannerFormInner({
               </CardHeader>
 
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {isCategoryPageBanner ? (
-                    <>
-                      <InputField
-                        label="Category"
-                        required
-                        placeholder="e.g. Men"
-                        value={form.category}
-                        error={errors.category}
-                        onChange={(e) => {
-                          clearError('category')
-                          setForm({ ...form, category: e.target.value })
-                        }}
-                      />
+                {!isCategoryPageBanner && (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <InputField
+                      label="Banner Title"
+                      required
+                      placeholder="e.g. Winter Merino Tailoring Hero"
+                      value={form.title}
+                      error={errors.title}
+                      onChange={(e) => {
+                        clearError('title')
+                        setForm({ ...form, title: e.target.value })
+                      }}
+                    />
 
-                      <InputField
-                        label="Clothing Item"
-                        required
-                        placeholder="e.g. Shirts"
-                        value={form.clothingItem}
-                        error={errors.clothingItem}
-                        onChange={(e) => {
-                          clearError('clothingItem')
-                          setForm({ ...form, clothingItem: e.target.value })
-                        }}
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <InputField
-                        label="Banner Title"
-                        required
-                        placeholder="e.g. Winter Merino Tailoring Hero"
-                        value={form.title}
-                        error={errors.title}
-                        onChange={(e) => {
-                          clearError('title')
-                          setForm({ ...form, title: e.target.value })
-                        }}
-                      />
-
-                      <SelectField
-                        label="Banner Type"
-                        value={form.bannerType}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            bannerType: e.target.value as BannerType,
-                          })
-                        }
-                        options={BANNER_TYPE_OPTIONS}
-                      />
-                    </>
-                  )}
-                </div>
+                    <SelectField
+                      label="Banner Type"
+                      value={form.bannerType}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          bannerType: e.target.value as BannerType,
+                        })
+                      }
+                      options={BANNER_TYPE_OPTIONS}
+                    />
+                  </div>
+                )}
 
                 {isCategoryPageBanner ? (
                   <ImageUploadBox
@@ -480,60 +458,35 @@ function BannerFormInner({
               <div>
                 <CardTitle>Banner Content</CardTitle>
                 <CardDescription>
-                  Text and CTA displayed over the banner artwork
+                  Select the category and clothing item displayed over the banner image
                 </CardDescription>
               </div>
             </CardHeader>
 
             <CardContent className="space-y-4">
-              <SwitchField
-                label="Hide Text & CTA Overlay"
-                description="Enable this if your uploaded banner image already includes all text and buttons."
-                checked={form.hideOverlayContent}
-                onChange={(val) =>
-                  setForm({ ...form, hideOverlayContent: val })
-                }
-              />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <InputField
+                  label="Category"
+                  value={form.category || DEFAULT_BANNER_CATEGORY}
+                  readOnly
+                  className="bg-slate-50 text-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                />
 
-              {!form.hideOverlayContent && (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <InputField
-                    label="Main Heading"
-                    placeholder="e.g. Winter Tailoring, Refined"
-                    value={form.heading}
-                    onChange={(e) =>
-                      setForm({ ...form, heading: e.target.value })
-                    }
-                  />
-
-                  <InputField
-                    label="Button Text / CTA"
-                    placeholder="e.g. Shop Collection"
-                    value={form.ctaText}
-                    onChange={(e) =>
-                      setForm({ ...form, ctaText: e.target.value })
-                    }
-                  />
-
-                  <InputField
-                    label="Subheading"
-                    placeholder="Short supporting line below the heading"
-                    value={form.subheading}
-                    onChange={(e) =>
-                      setForm({ ...form, subheading: e.target.value })
-                    }
-                  />
-
-                  <InputField
-                    label="Button Link"
-                    placeholder="e.g. /collections/winter-tailoring"
-                    value={form.ctaLink}
-                    onChange={(e) =>
-                      setForm({ ...form, ctaLink: e.target.value })
-                    }
-                  />
-                </div>
-              )}
+                <SelectField
+                  label="Clothing Item"
+                  required={isCategoryPageBanner}
+                  value={form.clothingItem}
+                  error={errors.clothingItem}
+                  onChange={(e) => {
+                    clearError('clothingItem')
+                    setForm({ ...form, clothingItem: e.target.value })
+                  }}
+                  options={[
+                    { label: 'Select clothing item', value: '' },
+                    ...CLOTHING_ITEM_OPTIONS,
+                  ]}
+                />
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -715,14 +668,19 @@ function BannerFormInner({
             ? {
               title:
                 form.title ||
-                (isLoginBanner ? form.heading || 'Login Banner' : 'Untitled Banner'),
+                [form.category || DEFAULT_BANNER_CATEGORY, form.clothingItem]
+                  .filter(Boolean)
+                  .join(' - ') ||
+                'Untitled Banner',
               desktopImage: form.desktopImage,
               mobileImage: form.mobileImage || form.desktopImage,
-              heading: form.heading,
-              subheading: form.subheading,
+              category: form.category || DEFAULT_BANNER_CATEGORY,
+              clothingItem: form.clothingItem,
+              heading: form.clothingItem || form.heading,
+              subheading: form.category || DEFAULT_BANNER_CATEGORY,
               ctaText: form.ctaText,
               ctaLink: form.ctaLink,
-              hideOverlayContent: form.hideOverlayContent,
+              hideOverlayContent: false,
               placement: form.placement,
               status: computeBannerStatus(
                 form.enabled,
