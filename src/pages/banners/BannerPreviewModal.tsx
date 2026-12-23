@@ -95,11 +95,27 @@ export function BannerPreviewModal({ banner, onClose }: BannerPreviewModalProps)
               )}
             >
               {activeImage ? (
-                <img
-                  src={activeImage}
-                  alt={banner.title}
-                  className="h-full w-full object-cover"
-                />
+                /\.(mp4|mov|webm|m4v|ogv|ogg)(\?|#|$)/i.test(activeImage) ||
+                activeImage.startsWith('blob:') ||
+                activeImage.startsWith('data:video/') ? (
+                  <video
+                    src={activeImage}
+                    controls
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    className="h-full w-full object-cover"
+                  >
+                    Your browser does not support video playback.
+                  </video>
+                ) : (
+                  <img
+                    src={activeImage}
+                    alt={banner.title}
+                    className="h-full w-full object-cover"
+                  />
+                )
               ) : (
                 <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">
                   No {device} image uploaded

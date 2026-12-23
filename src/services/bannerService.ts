@@ -182,19 +182,35 @@ function dataUrlToFile(
 function appendBannerImage(
   formData: FormData,
   image?: string,
+  mediaFile?: File | null,
 ) {
+  if (mediaFile) {
+    formData.append('image', mediaFile)
+    return
+  }
+
   if (!image) {
-    throw new Error('Please upload a banner image.')
+    throw new Error('Please upload a banner media file.')
   }
 
   if (image.startsWith('data:')) {
-    const mimeMatch = image.match(/^data:(image\/[a-zA-Z0-9+.-]+);/)
+    const mimeMatch = image.match(/^data:((?:image|video)\/[a-zA-Z0-9+.-]+);/)
     const mime = mimeMatch?.[1] || 'image/jpeg'
-    const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg'
+    const ext = mime.includes('png')
+      ? 'png'
+      : mime.includes('webp')
+        ? 'webp'
+        : mime.includes('webm')
+          ? 'webm'
+          : mime.includes('quicktime')
+            ? 'mov'
+            : mime.startsWith('video/')
+              ? 'mp4'
+              : 'jpg'
     const file = dataUrlToFile(image, `banner.${ext}`)
 
     if (!file) {
-      throw new Error('Unable to process banner image.')
+      throw new Error('Unable to process banner media.')
     }
 
     formData.append('image', file)
@@ -341,7 +357,9 @@ export const bannerService = {
 
   // CREATE BANNER
   async create(
-    payload: Omit<StorefrontBanner, 'id' | 'status' | 'updatedAt'>,
+    payload: Omit<StorefrontBanner, 'id' | 'status' | 'updatedAt'> & {
+      mediaFile?: File | null
+    },
   ): Promise<StorefrontBanner> {
     const formData = new FormData()
 
@@ -412,7 +430,7 @@ export const bannerService = {
     const image =
       payload.desktopImage || payload.mobileImage
 
-    appendBannerImage(formData, image)
+    appendBannerImage(formData, image, payload.mediaFile)
 
     const { data } = await apiClient.post<{
       success: boolean
@@ -425,7 +443,9 @@ export const bannerService = {
   // UPDATE BANNER
   async update(
     id: string,
-    payload: Partial<Omit<StorefrontBanner, 'id'>>,
+    payload: Partial<Omit<StorefrontBanner, 'id'>> & {
+      mediaFile?: File | null
+    },
   ): Promise<StorefrontBanner> {
     const formData = new FormData()
 

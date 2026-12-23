@@ -1,8 +1,8 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Eye, ImagePlus, RefreshCw, Save, Trash2 } from 'lucide-react'
+import { ArrowLeft, Eye, FileVideo, ImagePlus, RefreshCw, Save, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Button,
   Card,
@@ -26,6 +26,7 @@ import {
   readBannerFileAsDataUrl,
 } from '@/pages/banners/bannerUtils'
 import { bannerService, computeBannerStatus } from '@/services/bannerService'
+import { categoryBannerVideoService } from '@/services/categoryBannerVideoService'
 import { useToastStore } from '@/store/useToastStore'
 import type { BannerPlacement, BannerType, StorefrontBanner } from '@/types'
 
@@ -173,6 +174,136 @@ function ImageUploadBox({
   )
 }
 
+const ACCEPTED_VIDEO_EXT = /\.(mp4|mov|webm|m4v|ogv|ogg)$/i
+
+function VideoUploadBox({
+  label,
+  hint,
+  value,
+  error,
+  aspectClass,
+  required = true,
+  onChange,
+  onError,
+}: {
+  label: string
+  hint: string
+  value: string
+  error?: string
+  aspectClass: string
+  required?: boolean
+  onChange: (nextUrl: string, file: File | null) => void
+  onError: (msg: string) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+
+    if (!file.type.startsWith('video/') && !ACCEPTED_VIDEO_EXT.test(file.name)) {
+      onError(
+        `Unsupported file "${file.name}". Please upload MP4, MOV, WEBM, M4V, or OGG.`,
+      )
+      return
+    }
+
+    if (value.startsWith('blob:')) {
+      URL.revokeObjectURL(value)
+    }
+
+    onChange(URL.createObjectURL(file), file)
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+          {label}{' '}
+          {required ? (
+            <span className="text-rose-500">*</span>
+          ) : (
+            <span className="text-slate-400 font-normal">(optional)</span>
+          )}
+        </label>
+
+        <span className="text-[11px] text-slate-400">{hint}</span>
+      </div>
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept="video/mp4,video/quicktime,video/webm,video/x-m4v,video/ogg,.mp4,.mov,.webm,.m4v,.ogv,.ogg"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+
+      {value ? (
+        <div className="space-y-2">
+          <div
+            className={`relative overflow-hidden rounded-xl border border-slate-200 bg-black dark:border-slate-800 ${aspectClass}`}
+          >
+            <video
+              src={value}
+              controls
+              playsInline
+              preload="metadata"
+              className="h-full w-full object-cover"
+            >
+              Your browser does not support video playback.
+            </video>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+              onClick={() => inputRef.current?.click()}
+            >
+              Replace Video
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              leftIcon={<Trash2 className="h-3.5 w-3.5 text-rose-500" />}
+              onClick={() => {
+                if (value.startsWith('blob:')) {
+                  URL.revokeObjectURL(value)
+                }
+                onChange('', null)
+              }}
+            >
+              Remove
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className={`flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-4 text-center text-slate-500 transition hover:border-brand-500 hover:bg-brand-50/40 hover:text-brand-700 dark:border-slate-800 dark:bg-slate-950/40 ${aspectClass}`}
+        >
+          <FileVideo className="h-6 w-6" />
+          <span className="text-xs font-medium">Upload {label}</span>
+          <span className="text-[11px] text-slate-400">
+            MP4, MOV, WEBM, M4V, or OGG
+          </span>
+        </button>
+      )}
+
+      {error && (
+        <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>
+      )}
+    </div>
+  )
+}
+
 function BannerFormInner({
   isEdit,
   bannerId,
@@ -211,25 +342,55 @@ function BannerFormInner({
   >({})
 
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [categoryVideoFile, setCategoryVideoFile] = useState<File | null>(null)
 
   const isLoginBanner = form.placement === 'login_banner'
   const isCategoryPageBanner = form.placement === 'category_page'
 
   const saveMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const resolvedCategory = form.category.trim() || DEFAULT_BANNER_CATEGORY
       const resolvedClothingItem = form.clothingItem.trim()
-      const payload: BannerFormState = {
+
+      if (isCategoryPageBanner) {
+        if (isEdit && bannerId) {
+          const updated = await categoryBannerVideoService.updateDetails(bannerId, {
+            category: resolvedCategory,
+            clothingItem: resolvedClothingItem,
+            displayOrder: form.displayOrder || 1,
+            startDate: form.startDate || undefined,
+            endDate: form.endDate || undefined,
+            isActive: form.enabled,
+          })
+          if (categoryVideoFile) {
+            return categoryBannerVideoService.replaceVideo(bannerId, categoryVideoFile)
+          }
+          return updated
+        }
+
+        if (!categoryVideoFile) {
+          throw new Error('Category video is required.')
+        }
+
+        return categoryBannerVideoService.create({
+          video: categoryVideoFile,
+          category: resolvedCategory,
+          clothingItem: resolvedClothingItem,
+          displayOrder: form.displayOrder || 1,
+          startDate: form.startDate || undefined,
+          endDate: form.endDate || undefined,
+          isActive: form.enabled,
+        })
+      }
+
+      const payload = {
         ...form,
         category: resolvedCategory,
         clothingItem: resolvedClothingItem,
         heading: resolvedClothingItem,
         subheading: resolvedCategory,
         hideOverlayContent: false,
-        title:
-          isCategoryPageBanner || !form.title.trim()
-            ? [resolvedCategory, resolvedClothingItem].filter(Boolean).join(' - ')
-            : form.title.trim(),
+        title: form.title.trim() || [resolvedCategory, resolvedClothingItem].filter(Boolean).join(' - '),
       }
 
       if (isEdit && bannerId) {
@@ -243,6 +404,11 @@ function BannerFormInner({
       queryClient.invalidateQueries({
         queryKey: ['storefront-banners'],
       })
+      if (bannerId) {
+        queryClient.invalidateQueries({
+          queryKey: ['storefront-banner', bannerId],
+        })
+      }
 
       addToast({
         variant: 'success',
@@ -287,7 +453,7 @@ function BannerFormInner({
 
     if (!form.desktopImage) {
       nextErrors.desktopImage = isCategoryPageBanner
-        ? 'Category photo is required.'
+        ? 'Category video is required.'
         : 'Desktop banner image is required.'
     }
 
@@ -411,14 +577,15 @@ function BannerFormInner({
                 )}
 
                 {isCategoryPageBanner ? (
-                  <ImageUploadBox
-                    label="Category Photo"
-                    hint="Upload one image for this category banner"
+                  <VideoUploadBox
+                    label="Category Video"
+                    hint="Upload one video for this category banner"
                     aspectClass="aspect-[16/7]"
                     value={form.desktopImage}
                     error={errors.desktopImage}
-                    onChange={(val) => {
+                    onChange={(val, file) => {
                       clearError('desktopImage')
+                      setCategoryVideoFile(file)
                       setForm({
                         ...form,
                         desktopImage: val,
@@ -433,7 +600,7 @@ function BannerFormInner({
 
                       addToast({
                         variant: 'error',
-                        title: 'Invalid category photo',
+                        title: 'Invalid category video',
                         description: msg,
                       })
                     }}
@@ -698,6 +865,8 @@ function BannerFormInner({
 
 export function BannerFormPage() {
   const { id } = useParams<{ id: string }>()
+  const [searchParams] = useSearchParams()
+  const isCategoryVideoSource = searchParams.get('source') === 'category-video'
   const isEdit = Boolean(id)
   const queryClient = useQueryClient()
 
@@ -708,8 +877,13 @@ export function BannerFormPage() {
     : undefined
 
   const { data: existingBanner, isLoading } = useQuery({
-    queryKey: ['storefront-banner', id],
-    queryFn: () => bannerService.getById(id!),
+    queryKey: ['storefront-banner', id, isCategoryVideoSource],
+    queryFn: async () => {
+      if (isCategoryVideoSource) {
+        return categoryBannerVideoService.getById(id!)
+      }
+      return (await bannerService.getById(id!)) ?? (await categoryBannerVideoService.getById(id!))
+    },
     enabled: isEdit && !id?.startsWith('local-'),
   })
 
