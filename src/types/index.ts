@@ -458,6 +458,7 @@ export type BannerPlacement =
   | 'category_page'
   | 'sale_promo'
   | 'login_banner'
+  | 'navbar_menu_banner'
 
 export type BannerType = 'hero' | 'promotional' | 'collection' | 'sale'
 
@@ -476,6 +477,7 @@ export interface StorefrontBanner {
   ctaLink?: string
   hideOverlayContent: boolean
   placement: BannerPlacement
+  navbarMenuSlot?: NavbarMenuBannerKey
   displayOrder: number
   startDate?: string
   endDate?: string
@@ -485,13 +487,14 @@ export interface StorefrontBanner {
   source?: 'banner' | 'category_video'
 }
 
-export type NavbarMenuBannerKey = 'mens' | 'new-arrivals' | 'sale'
+export type NavbarMenuBannerKey = 'mens' | 'new_arrivals' | 'sale' | 'combos'
 
 export interface NavbarMenuBanner {
   id: string
   key: NavbarMenuBannerKey
   title: string
   image: string
+  mediaType?: 'image' | 'video'
   enabled: boolean
   updatedAt: string
 }

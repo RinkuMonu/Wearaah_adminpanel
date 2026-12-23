@@ -2,27 +2,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   Edit3,
-  ImagePlus,
   Info,
   Layers,
   Plus,
   Trash2,
 } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Button,
   Card,
   ConfirmModal,
   DataTable,
-  InputField,
-  Modal,
-  SelectField,
   StatusBadge,
-  SwitchField,
   type ColumnDef,
 } from '@/components/common'
-import { productService } from '@/services/productService'
 import {
   rackProductService,
   type RackCategory,
@@ -47,150 +41,19 @@ export function RackProductsPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const addToast = useToastStore((s) => s.addToast)
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [categoryFilter, setCategoryFilter] = useState<'all' | RackCategory>('all')
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editingItem, setEditingItem] = useState<RackProduct | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<RackProduct | null>(null)
-
-  const [rackCategory, setRackCategory] = useState<RackCategory>('shirts')
-  const [title, setTitle] = useState('')
-  const [productId, setProductId] = useState('')
-  const [price, setPrice] = useState('0')
-  const [originalPrice, setOriginalPrice] = useState('0')
-  const [displayOrder, setDisplayOrder] = useState('1')
-  const [isActive, setIsActive] = useState(true)
-  const [imageFile, setImageFile] = useState<File | null>(null)
-  const [imagePreview, setImagePreview] = useState('')
 
   const { data: rackItems = [], isLoading } = useQuery({
     queryKey: ['rack-products-admin'],
     queryFn: () => rackProductService.listAdmin('all'),
   })
 
-  const { data: productsData } = useQuery({
-    queryKey: ['products', 'rack-link-options'],
-    queryFn: () => productService.list({ page: 1, pageSize: 200 }),
-  })
-
-  const catalogProducts = productsData?.items ?? []
-
   const filteredItems = useMemo(() => {
     if (categoryFilter === 'all') return rackItems
     return rackItems.filter((item) => item.rackCategory === categoryFilter)
   }, [rackItems, categoryFilter])
-
-  const openCreateModal = () => {
-    setEditingItem(null)
-    setRackCategory(categoryFilter !== 'all' ? categoryFilter : 'shirts')
-    setTitle('')
-    setProductId('')
-    setPrice('0')
-    setOriginalPrice('0')
-    setDisplayOrder(String(rackItems.length + 1))
-    setIsActive(true)
-    setImageFile(null)
-    setImagePreview('')
-    setModalOpen(true)
-  }
-
-  const openEditModal = (item: RackProduct) => {
-    setEditingItem(item)
-    setRackCategory(item.rackCategory)
-    setTitle(item.title)
-    setProductId(item.productId || '')
-    setPrice(String(item.price || 0))
-    setOriginalPrice(String(item.originalPrice || 0))
-    setDisplayOrder(String(item.displayOrder || 1))
-    setIsActive(item.isActive)
-    setImageFile(null)
-    setImagePreview(item.rackImage || '')
-    setModalOpen(true)
-  }
-
-  const handleLinkedProductChange = (nextProdId: string) => {
-    setProductId(nextProdId)
-    const found = catalogProducts.find((p) => p.id === nextProdId)
-    if (found) {
-      if (!title.trim()) setTitle(found.name)
-      setPrice(String(found.price || 0))
-      setOriginalPrice(String(found.compareAtPrice || found.price || 0))
-    }
-  }
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.currentTarget.value = ''
-    if (!file) return
-    const isTransparentFormat =
-      file.type === 'image/png' ||
-      file.type === 'image/webp' ||
-      /\.(png|webp)$/i.test(file.name)
-    if (!isTransparentFormat) {
-      addToast({
-        variant: 'error',
-        title: 'Transparent PNG or WEBP required',
-        description: 'Please upload a background-removed transparent PNG or WEBP image only.',
-      })
-      return
-    }
-    setImageFile(file)
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImagePreview(reader.result)
-      }
-    }
-    reader.readAsDataURL(file)
-  }
-
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      if (!title.trim()) throw new Error('Garment title is required')
-      if (!editingItem && !imageFile && !imagePreview) {
-        throw new Error('Please upload a transparent PNG/WEBP rack image')
-      }
-
-      if (editingItem) {
-        return rackProductService.update(editingItem.id, {
-          rackCategory,
-          title: title.trim(),
-          productId,
-          price: Number(price) || 0,
-          originalPrice: Number(originalPrice) || 0,
-          displayOrder: Number(displayOrder) || 0,
-          isActive,
-          imageFile,
-        })
-      }
-
-      return rackProductService.create({
-        rackCategory,
-        title: title.trim(),
-        productId: productId || undefined,
-        price: Number(price) || 0,
-        originalPrice: Number(originalPrice) || 0,
-        displayOrder: Number(displayOrder) || 0,
-        isActive,
-        imageFile,
-      })
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['rack-products-admin'] })
-      setModalOpen(false)
-      addToast({
-        variant: 'success',
-        title: editingItem ? 'Rack product updated' : 'Rack product added',
-      })
-    },
-    onError: (err) => {
-      addToast({
-        variant: 'error',
-        title: err instanceof Error ? err.message : 'Failed to save rack product',
-      })
-    },
-  })
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => rackProductService.remove(id),
@@ -277,7 +140,7 @@ export function RackProductsPage() {
         <div className="flex items-center justify-end gap-1">
           <button
             type="button"
-            onClick={() => openEditModal(item)}
+            onClick={() => navigate(`/products/rack-products/${item.id}/edit`)}
             className="rounded-lg p-1.5 text-slate-400 transition hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-500/10 cursor-pointer"
             title="Edit rack item"
           >
@@ -321,7 +184,7 @@ export function RackProductsPage() {
         <Button
           variant="primary"
           leftIcon={<Plus className="h-4 w-4" />}
-          onClick={openCreateModal}
+          onClick={() => navigate('/products/rack-products/new')}
         >
           Add Rack Product
         </Button>
@@ -371,127 +234,6 @@ export function RackProductsPage() {
           emptyDescription="Add transparent PNG/WEBP hanging garments for Shirts, T-Shirts, or Jeans."
         />
       </Card>
-
-      <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editingItem ? `Edit ${editingItem.title}` : 'Add Rack Product'}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              isLoading={saveMutation.isPending}
-              disabled={!title.trim()}
-              onClick={() => saveMutation.mutate()}
-            >
-              {editingItem ? 'Save Changes' : 'Add to Rack'}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="relative flex h-24 w-20 shrink-0 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-400 bg-slate-900 text-slate-300 transition hover:border-brand-400"
-            >
-              {imagePreview ? (
-                <img
-                  src={imagePreview}
-                  alt="Rack garment preview"
-                  className="h-full w-full object-contain p-1"
-                />
-              ) : (
-                <>
-                  <ImagePlus className="h-5 w-5" />
-                  <span className="mt-1 text-[10px]">PNG/WEBP</span>
-                </>
-              )}
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".png,.webp,image/png,image/webp"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-            <div className="space-y-1 text-xs text-slate-500 dark:text-slate-400">
-              <p className="font-medium text-slate-800 dark:text-slate-200">
-                Hanging Garment Image *
-              </p>
-              <p>
-                <span className="font-semibold text-amber-600 dark:text-amber-400">Note:</span>{' '}
-                Background-removed transparent PNG or WEBP image only (no solid background).
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <SelectField
-              label="Rack Category Tab"
-              value={rackCategory}
-              onChange={(e) => setRackCategory(e.target.value as RackCategory)}
-              options={RACK_CATEGORY_OPTIONS}
-            />
-            <InputField
-              label="Display Order"
-              type="number"
-              min={0}
-              value={displayOrder}
-              onChange={(e) => setDisplayOrder(e.target.value)}
-            />
-          </div>
-
-          <SelectField
-            label="Link Catalog Product (Optional)"
-            value={productId}
-            onChange={(e) => handleLinkedProductChange(e.target.value)}
-            options={[
-              { label: 'No linked product (display only)', value: '' },
-              ...catalogProducts.map((p) => ({
-                label: `${p.name} (${p.sku})`,
-                value: p.id,
-              })),
-            ]}
-          />
-
-          <InputField
-            label="Garment Title"
-            required
-            placeholder="e.g. Indigo Contrast-Stitch Denim Shirt"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-
-          <div className="grid grid-cols-2 gap-3">
-            <InputField
-              label="Selling Price (₹)"
-              type="number"
-              min={0}
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-            />
-            <InputField
-              label="MRP / Original Price (₹)"
-              type="number"
-              min={0}
-              value={originalPrice}
-              onChange={(e) => setOriginalPrice(e.target.value)}
-            />
-          </div>
-
-          <SwitchField
-            label="Show on Website Rack"
-            description="Visible in The Wardrobe Rack section on the homepage."
-            checked={isActive}
-            onChange={setIsActive}
-          />
-        </div>
-      </Modal>
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

@@ -12,19 +12,17 @@ import type {
 
 const NAVBAR_MENU_POSITION_MAP: Record<NavbarMenuBannerKey, string> = {
   mens: 'navbar-mens',
-  'new-arrivals': 'navbar-new-arrivals',
+  new_arrivals: 'navbar-new-arrivals',
   sale: 'navbar-sale',
+  combos: 'navbar-combos',
 }
 
 const POSITION_TO_NAVBAR_KEY: Record<string, NavbarMenuBannerKey> = {
   'navbar-mens': 'mens',
-  'navbar-new-arrivals': 'new-arrivals',
+  'navbar-new-arrivals': 'new_arrivals',
   'navbar-sale': 'sale',
+  'navbar-combos': 'combos',
 }
-
-const NAVBAR_POSITIONS_SET = new Set(
-  Object.values(NAVBAR_MENU_POSITION_MAP),
-)
 
 interface BackendBanner {
   _id: string
@@ -57,6 +55,9 @@ const POSITION_TO_PLACEMENT: Record<string, BannerPlacement> = {
   'category-page': 'category_page',
   'sale-promo': 'sale_promo',
   'login-banner': 'login_banner',
+  'navbar-mens': 'navbar_menu_banner',
+  'navbar-new-arrivals': 'navbar_menu_banner',
+  'navbar-sale': 'navbar_menu_banner',
 
   // Old banners compatibility
   'summer-sale': 'homepage_promo',
@@ -74,6 +75,7 @@ const PLACEMENT_TO_POSITION: Record<BannerPlacement, string> = {
   category_page: 'category-page',
   sale_promo: 'sale-promo',
   login_banner: 'login-banner',
+  navbar_menu_banner: 'navbar-mens',
 }
 
 function getBannerImage(b: BackendBanner) {
@@ -144,6 +146,7 @@ function mapBanner(b: BackendBanner): StorefrontBanner {
     ctaLink: b.ctaLink || '',
     hideOverlayContent: Boolean(b.hideOverlayContent),
     placement,
+    navbarMenuSlot: POSITION_TO_NAVBAR_KEY[b.position || ''],
     displayOrder: b.displayOrder ?? 0,
     startDate,
     endDate,
@@ -230,9 +233,6 @@ export const bannerService = {
     })
 
     return (data.banners ?? [])
-      .filter(
-        (b) => !NAVBAR_POSITIONS_SET.has(b.position || ''),
-      )
       .map(mapBanner)
       .sort((a, b) => a.displayOrder - b.displayOrder)
   },
@@ -252,8 +252,9 @@ export const bannerService = {
       NavbarMenuBanner | null
     > = {
       mens: null,
-      'new-arrivals': null,
+      new_arrivals: null,
       sale: null,
+      combos: null,
     }
 
     for (const banner of data.banners ?? []) {
@@ -370,10 +371,12 @@ export const bannerService = {
 
     formData.append('bannerName', bannerName)
 
-    formData.append(
-      'position',
-      PLACEMENT_TO_POSITION[payload.placement],
-    )
+    const resolvedPosition =
+      payload.placement === 'navbar_menu_banner' && payload.navbarMenuSlot
+        ? NAVBAR_MENU_POSITION_MAP[payload.navbarMenuSlot]
+        : PLACEMENT_TO_POSITION[payload.placement]
+
+    formData.append('position', resolvedPosition)
 
     formData.append('deviceType', 'both')
 
@@ -489,10 +492,11 @@ export const bannerService = {
     }
 
     if (payload.placement !== undefined) {
-      formData.append(
-        'position',
-        PLACEMENT_TO_POSITION[payload.placement],
-      )
+      const resolvedPosition =
+        payload.placement === 'navbar_menu_banner' && payload.navbarMenuSlot
+          ? NAVBAR_MENU_POSITION_MAP[payload.navbarMenuSlot]
+          : PLACEMENT_TO_POSITION[payload.placement]
+      formData.append('position', resolvedPosition)
     }
 
     if (payload.ctaText !== undefined) {

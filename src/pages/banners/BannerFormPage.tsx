@@ -22,13 +22,20 @@ import {
   CLOTHING_ITEM_OPTIONS,
   DEFAULT_BANNER_CATEGORY,
   isSupportedBannerImage,
+  NAVBAR_MENU_SLOT_OPTIONS,
   PLACEMENT_OPTIONS,
   readBannerFileAsDataUrl,
 } from '@/pages/banners/bannerUtils'
 import { bannerService, computeBannerStatus } from '@/services/bannerService'
 import { categoryBannerVideoService } from '@/services/categoryBannerVideoService'
+import { navbarMenuBannerService } from '@/services/navbarMenuBannerService'
 import { useToastStore } from '@/store/useToastStore'
-import type { BannerPlacement, BannerType, StorefrontBanner } from '@/types'
+import type {
+  BannerPlacement,
+  BannerType,
+  NavbarMenuBannerKey,
+  StorefrontBanner,
+} from '@/types'
 
 interface BannerFormState {
   title: string
@@ -44,6 +51,7 @@ interface BannerFormState {
   ctaLink: string
   hideOverlayContent: boolean
   placement: BannerPlacement
+  navbarMenuSlot: NavbarMenuBannerKey
   displayOrder: number
   startDate: string
   endDate: string
@@ -304,6 +312,153 @@ function VideoUploadBox({
   )
 }
 
+function isVideoMediaUrl(url: string): boolean {
+  return (
+    /\.(mp4|mov|webm|m4v|ogv|ogg)(\?|#|$)/i.test(url) ||
+    url.startsWith('data:video/')
+  )
+}
+
+function NavbarMediaUploadBox({
+  label,
+  hint,
+  value,
+  isVideoFile,
+  error,
+  onChange,
+  onError,
+}: {
+  label: string
+  hint: string
+  value: string
+  isVideoFile: boolean
+  error?: string
+  onChange: (nextUrl: string, file: File | null, isVideo: boolean) => void
+  onError: (msg: string) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+
+    const isVideo = file.type.startsWith('video/') || ACCEPTED_VIDEO_EXT.test(file.name)
+    const isImage = isSupportedBannerImage(file)
+
+    if (!isVideo && !isImage) {
+      onError(
+        `Unsupported file "${file.name}". Please upload an image (JPG, PNG, WEBP) or video (MP4, MOV, WEBM).`,
+      )
+      return
+    }
+
+    if (value.startsWith('blob:')) {
+      URL.revokeObjectURL(value)
+    }
+
+    if (isVideo) {
+      onChange(URL.createObjectURL(file), file, true)
+      return
+    }
+
+    try {
+      const dataUrl = await readBannerFileAsDataUrl(file)
+      onChange(dataUrl, file, false)
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Unable to read image file.')
+    }
+  }
+
+  const showVideoPreview = Boolean(value) && (isVideoFile || isVideoMediaUrl(value))
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+          {label} <span className="text-rose-500">*</span>
+        </label>
+        <span className="text-[11px] text-slate-400">{hint}</span>
+      </div>
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,video/x-m4v,video/ogg,.mp4,.mov,.webm,.m4v,.ogv,.ogg"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+
+      {value ? (
+        <div className="space-y-2">
+          <div className="relative mx-auto aspect-[3/4] w-full max-w-[260px] overflow-hidden rounded-xl border border-slate-200 bg-black dark:border-slate-800">
+            {showVideoPreview ? (
+              <video
+                src={value}
+                controls
+                playsInline
+                preload="metadata"
+                className="h-full w-full object-cover"
+              >
+                Your browser does not support video playback.
+              </video>
+            ) : (
+              <img
+                src={value}
+                alt={label}
+                className="h-full w-full object-cover object-top"
+              />
+            )}
+          </div>
+
+          <div className="flex items-center justify-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+              onClick={() => inputRef.current?.click()}
+            >
+              Replace Media
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              leftIcon={<Trash2 className="h-3.5 w-3.5 text-rose-500" />}
+              onClick={() => {
+                if (value.startsWith('blob:')) {
+                  URL.revokeObjectURL(value)
+                }
+                onChange('', null, false)
+              }}
+            >
+              Remove
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className="mx-auto flex aspect-[3/4] w-full max-w-[260px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-4 text-center text-slate-500 transition hover:border-brand-500 hover:bg-brand-50/40 hover:text-brand-700 dark:border-slate-800 dark:bg-slate-950/40"
+        >
+          <ImagePlus className="h-6 w-6" />
+          <span className="text-xs font-medium">Upload Image or Video</span>
+          <span className="text-[11px] text-slate-400">
+            JPG, PNG, WEBP or MP4, MOV, WEBM
+          </span>
+        </button>
+      )}
+
+      {error && (
+        <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>
+      )}
+    </div>
+  )
+}
+
 function BannerFormInner({
   isEdit,
   bannerId,
@@ -331,6 +486,7 @@ function BannerFormInner({
     ctaLink: initialBanner?.ctaLink ?? '',
     hideOverlayContent: initialBanner?.hideOverlayContent ?? false,
     placement: initialBanner?.placement ?? 'homepage_hero',
+    navbarMenuSlot: initialBanner?.navbarMenuSlot ?? 'mens',
     displayOrder: initialBanner?.displayOrder ?? 1,
     startDate: initialBanner?.startDate ?? '',
     endDate: initialBanner?.endDate ?? '',
@@ -343,9 +499,12 @@ function BannerFormInner({
 
   const [previewOpen, setPreviewOpen] = useState(false)
   const [categoryVideoFile, setCategoryVideoFile] = useState<File | null>(null)
+  const [navbarMediaFile, setNavbarMediaFile] = useState<File | null>(null)
+  const [navbarMediaIsVideo, setNavbarMediaIsVideo] = useState(false)
 
   const isLoginBanner = form.placement === 'login_banner'
   const isCategoryPageBanner = form.placement === 'category_page'
+  const isNavbarMenuBanner = form.placement === 'navbar_menu_banner'
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -383,6 +542,29 @@ function BannerFormInner({
         })
       }
 
+      if (isNavbarMenuBanner) {
+        const mediaType = navbarMediaIsVideo ? 'video' : 'image'
+        if (isEdit && bannerId) {
+          if (navbarMediaFile) {
+            return navbarMenuBannerService.replaceMedia(bannerId, navbarMediaFile, mediaType)
+          }
+          return navbarMenuBannerService.updateDetails(bannerId, {
+            menuType: form.navbarMenuSlot,
+            mediaType,
+            isActive: form.enabled,
+          })
+        }
+        if (!navbarMediaFile) {
+          throw new Error('Please upload an image or video for the navbar menu banner.')
+        }
+        return navbarMenuBannerService.create({
+          menuType: form.navbarMenuSlot,
+          mediaType,
+          media: navbarMediaFile,
+          isActive: form.enabled,
+        })
+      }
+
       const payload = {
         ...form,
         category: resolvedCategory,
@@ -403,6 +585,9 @@ function BannerFormInner({
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ['storefront-banners'],
+      })
+      queryClient.invalidateQueries({
+        queryKey: ['navbar-menu-banners'],
       })
       if (bannerId) {
         queryClient.invalidateQueries({
@@ -443,7 +628,7 @@ function BannerFormInner({
 
     const nextErrors: Partial<Record<keyof BannerFormState, string>> = {}
 
-    if (!isLoginBanner && !isCategoryPageBanner && !form.title.trim()) {
+    if (!isLoginBanner && !isCategoryPageBanner && !isNavbarMenuBanner && !form.title.trim()) {
       nextErrors.title = 'Banner title is required.'
     }
 
@@ -454,10 +639,12 @@ function BannerFormInner({
     if (!form.desktopImage) {
       nextErrors.desktopImage = isCategoryPageBanner
         ? 'Category video is required.'
-        : 'Desktop banner image is required.'
+        : isNavbarMenuBanner
+          ? 'Please upload an image or video for the navbar menu banner.'
+          : 'Desktop banner image is required.'
     }
 
-    if (!isLoginBanner && !isCategoryPageBanner && !form.mobileImage) {
+    if (!isLoginBanner && !isCategoryPageBanner && !isNavbarMenuBanner && !form.mobileImage) {
       nextErrors.mobileImage = 'Mobile banner image is required.'
     }
 
@@ -548,7 +735,7 @@ function BannerFormInner({
               </CardHeader>
 
               <CardContent className="space-y-4">
-                {!isCategoryPageBanner && (
+                {!isCategoryPageBanner && !isNavbarMenuBanner && (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <InputField
                       label="Banner Title"
@@ -576,7 +763,48 @@ function BannerFormInner({
                   </div>
                 )}
 
-                {isCategoryPageBanner ? (
+                {isNavbarMenuBanner ? (
+                  <div className="space-y-4">
+                    <SelectField
+                      label="Navbar Menu Item"
+                      required
+                      value={form.navbarMenuSlot}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          navbarMenuSlot: e.target.value as NavbarMenuBannerKey,
+                        })
+                      }
+                      options={NAVBAR_MENU_SLOT_OPTIONS}
+                    />
+
+                    <NavbarMediaUploadBox
+                      label="Navbar Mega Menu Media (Image or Video)"
+                      hint="3:4 aspect • Image or Video"
+                      value={form.desktopImage}
+                      isVideoFile={navbarMediaIsVideo}
+                      error={errors.desktopImage}
+                      onChange={(val, file, isVideo) => {
+                        clearError('desktopImage')
+                        setNavbarMediaFile(file)
+                        setNavbarMediaIsVideo(isVideo)
+                        setForm({
+                          ...form,
+                          desktopImage: val,
+                          mobileImage: val,
+                        })
+                      }}
+                      onError={(msg) => {
+                        setErrors((prev) => ({ ...prev, desktopImage: msg }))
+                        addToast({
+                          variant: 'error',
+                          title: 'Invalid media file',
+                          description: msg,
+                        })
+                      }}
+                    />
+                  </div>
+                ) : isCategoryPageBanner ? (
                   <VideoUploadBox
                     label="Category Video"
                     hint="Upload one video for this category banner"
@@ -620,42 +848,44 @@ function BannerFormInner({
           )}
 
           {/* Banner Content */}
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>Banner Content</CardTitle>
-                <CardDescription>
-                  Select the category and clothing item displayed over the banner image
-                </CardDescription>
-              </div>
-            </CardHeader>
+          {!isNavbarMenuBanner && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Banner Content</CardTitle>
+                  <CardDescription>
+                    Select the category and clothing item displayed over the banner image
+                  </CardDescription>
+                </div>
+              </CardHeader>
 
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <InputField
-                  label="Category"
-                  value={form.category || DEFAULT_BANNER_CATEGORY}
-                  readOnly
-                  className="bg-slate-50 text-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                />
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <InputField
+                    label="Category"
+                    value={form.category || DEFAULT_BANNER_CATEGORY}
+                    readOnly
+                    className="bg-slate-50 text-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  />
 
-                <SelectField
-                  label="Clothing Item"
-                  required={isCategoryPageBanner}
-                  value={form.clothingItem}
-                  error={errors.clothingItem}
-                  onChange={(e) => {
-                    clearError('clothingItem')
-                    setForm({ ...form, clothingItem: e.target.value })
-                  }}
-                  options={[
-                    { label: 'Select clothing item', value: '' },
-                    ...CLOTHING_ITEM_OPTIONS,
-                  ]}
-                />
-              </div>
-            </CardContent>
-          </Card>
+                  <SelectField
+                    label="Clothing Item"
+                    required={isCategoryPageBanner}
+                    value={form.clothingItem}
+                    error={errors.clothingItem}
+                    onChange={(e) => {
+                      clearError('clothingItem')
+                      setForm({ ...form, clothingItem: e.target.value })
+                    }}
+                    options={[
+                      { label: 'Select clothing item', value: '' },
+                      ...CLOTHING_ITEM_OPTIONS,
+                    ]}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Right Column: Placement & Display Settings */}
@@ -754,7 +984,7 @@ function BannerFormInner({
         </div>
 
         {/* Full-width banner artwork */}
-        {!isCategoryPageBanner && (
+        {!isCategoryPageBanner && !isNavbarMenuBanner && (
           <div className="space-y-6 lg:col-span-3">
             <Card>
               <CardHeader>
@@ -847,7 +1077,7 @@ function BannerFormInner({
               subheading: form.category || DEFAULT_BANNER_CATEGORY,
               ctaText: form.ctaText,
               ctaLink: form.ctaLink,
-              hideOverlayContent: false,
+              hideOverlayContent: isNavbarMenuBanner,
               placement: form.placement,
               status: computeBannerStatus(
                 form.enabled,
