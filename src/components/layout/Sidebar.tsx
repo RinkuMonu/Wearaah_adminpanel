@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   Layers,
   LayoutDashboard,
+  Megaphone,
   MessageSquare,
   Package,
   Settings,
@@ -42,6 +43,7 @@ const ICON_MAP: Record<NavItem['iconName'], typeof LayoutDashboard> = {
   Video,
   Flame,
   MessageSquare,
+  Megaphone,
 }
 
 function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {

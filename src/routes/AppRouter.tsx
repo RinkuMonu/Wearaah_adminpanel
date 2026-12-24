@@ -12,6 +12,7 @@ import { LoginPage } from '@/pages/auth/LoginPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { CouponsPage } from '@/pages/coupons/CouponsPage'
 import { CombosPage } from '@/pages/combos/CombosPage'
+import { AnnouncementBarPage } from '@/pages/announcements/AnnouncementBarPage'
 import { FestivalOfferPage } from '@/pages/offers/FestivalOfferPage'
 import { ContactUsLeadsPage } from '@/pages/contact-leads/ContactUsLeadsPage'
 import { FranchiseEnquiriesPage } from '@/pages/franchise/FranchiseEnquiriesPage'
@@ -100,6 +101,7 @@ export function AppRouter() {
         <Route path="banners" element={<BannersPage />} />
         <Route path="banners/new" element={<BannerFormPage />} />
         <Route path="banners/:id/edit" element={<BannerFormPage />} />
+        <Route path="announcements" element={<AnnouncementBarPage />} />
         <Route path="festival-offer" element={<FestivalOfferPage />} />
         <Route path="combos" element={<CombosPage />} />
         <Route path="franchise" element={<FranchiseEnquiriesPage />} />

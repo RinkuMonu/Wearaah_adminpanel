@@ -2,11 +2,8 @@ import type { BannerPlacement, BannerType, NavbarMenuBannerKey } from '@/types'
 
 export const PLACEMENT_OPTIONS: Array<{ label: string; value: BannerPlacement }> = [
   { label: 'Homepage Hero Banner', value: 'homepage_hero' },
-  { label: 'Homepage Promotional Banner', value: 'homepage_promo' },
-  { label: 'Homepage Middle Banner', value: 'homepage_middle' },
   { label: 'Homepage Bottom Banner', value: 'homepage_bottom' },
   { label: 'Category Page Banner', value: 'category_page' },
-  { label: 'Sale / Promotional Banner', value: 'sale_promo' },
   { label: 'Login Banner', value: 'login_banner' },
   { label: 'Navbar Menu Banner', value: 'navbar_menu_banner' },
 ]
