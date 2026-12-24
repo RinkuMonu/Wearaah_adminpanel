@@ -34,6 +34,19 @@ export const BANNER_TYPE_LABELS: Record<BannerType, string> = {
   sale: 'Sale / Offer',
 }
 
+export const DEFAULT_BANNER_CATEGORY = 'Menswear'
+
+export const CLOTHING_ITEM_OPTIONS: Array<{ label: string; value: string }> = [
+  { label: 'Jeans', value: 'Jeans' },
+  { label: 'Shirt', value: 'Shirt' },
+  { label: 'T-Shirt', value: 'T-Shirt' },
+  { label: 'Formal Pant', value: 'Formal Pant' },
+  { label: 'Blazer', value: 'Blazer' },
+  { label: 'Jacket', value: 'Jacket' },
+  { label: 'Track Pant & Joggers', value: 'Track Pant & Joggers' },
+  { label: 'Cargo Pant', value: 'Cargo Pant' },
+]
+
 const ACCEPTED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const ACCEPTED_EXTENSIONS = /\.(jpe?g|png|webp)$/i
 

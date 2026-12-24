@@ -30,6 +30,7 @@ import { BannerPreviewModal } from '@/pages/banners/BannerPreviewModal'
 import { NavbarMenuBannersSection } from '@/pages/banners/NavbarMenuBannersSection'
 import { BANNER_TYPE_LABELS, PLACEMENT_LABELS, PLACEMENT_OPTIONS } from '@/pages/banners/bannerUtils'
 import { bannerService } from '@/services/bannerService'
+import { categoryBannerVideoService } from '@/services/categoryBannerVideoService'
 import { useToastStore } from '@/store/useToastStore'
 import type { BannerPlacement, BannerStatus, StorefrontBanner } from '@/types'
 import { cn, formatDate } from '@/utils/format'
@@ -48,7 +49,15 @@ export function BannersPage() {
 
   const { data: banners = [], isLoading } = useQuery({
     queryKey: ['storefront-banners'],
-    queryFn: () => bannerService.list(),
+    queryFn: async () => {
+      const [regularBanners, categoryVideos] = await Promise.all([
+        bannerService.list(),
+        categoryBannerVideoService.listAdmin().catch(() => [] as StorefrontBanner[]),
+      ])
+      return [...regularBanners, ...categoryVideos].sort(
+        (a, b) => a.displayOrder - b.displayOrder,
+      )
+    },
   })
 
   const duplicateMutation = useMutation({
@@ -64,11 +73,21 @@ export function BannersPage() {
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => bannerService.remove(id),
+    mutationFn: (banner: StorefrontBanner) =>
+      banner.source === 'category_video'
+        ? categoryBannerVideoService.remove(banner.id)
+        : bannerService.remove(banner.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['storefront-banners'] })
       setDeleteTarget(null)
       addToast({ variant: 'success', title: 'Banner deleted' })
+    },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: 'Failed to delete banner',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      })
     },
   })
 
@@ -82,12 +101,21 @@ export function BannersPage() {
 
   const toggleMutation = useMutation({
     mutationFn: (banner: StorefrontBanner) =>
-      bannerService.update(banner.id, { enabled: !banner.enabled }),
+      banner.source === 'category_video'
+        ? categoryBannerVideoService.toggleStatus(banner.id, !banner.enabled)
+        : bannerService.update(banner.id, { enabled: !banner.enabled }),
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ['storefront-banners'] })
       addToast({
         variant: 'info',
         title: updated.enabled ? 'Banner enabled' : 'Banner moved to draft',
+      })
+    },
+    onError: (err) => {
+      addToast({
+        variant: 'error',
+        title: 'Failed to update banner status',
+        description: err instanceof Error ? err.message : 'Please try again.',
       })
     },
   })
@@ -264,11 +292,22 @@ export function BannersPage() {
                         className="group relative block overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"
                         title="Click to preview"
                       >
-                        <img
-                          src={banner.desktopImage || banner.mobileImage}
-                          alt={banner.title}
-                          className="h-14 w-28 object-cover transition duration-200 group-hover:scale-105"
-                        />
+                        {banner.source === 'category_video' ||
+                        /\.(mp4|mov|webm|m4v|ogv|ogg)(\?|#|$)/i.test(banner.desktopImage || '') ? (
+                          <video
+                            src={banner.desktopImage || banner.mobileImage}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            className="h-14 w-28 bg-black object-cover transition duration-200 group-hover:scale-105"
+                          />
+                        ) : (
+                          <img
+                            src={banner.desktopImage || banner.mobileImage}
+                            alt={banner.title}
+                            className="h-14 w-28 object-cover transition duration-200 group-hover:scale-105"
+                          />
+                        )}
                       </button>
                     </td>
                     <td className="px-3 py-3">
@@ -357,21 +396,29 @@ export function BannersPage() {
                           type="button"
                           title="Edit"
                           aria-label={`Edit ${banner.title}`}
-                          onClick={() => navigate(`/banners/${banner.id}/edit`)}
+                          onClick={() =>
+                            navigate(
+                              banner.source === 'category_video'
+                                ? `/banners/${banner.id}/edit?source=category-video`
+                                : `/banners/${banner.id}/edit`,
+                            )
+                          }
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-brand-50 hover:text-brand-700 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          title="Duplicate"
-                          aria-label={`Duplicate ${banner.title}`}
-                          disabled={duplicateMutation.isPending}
-                          onClick={() => duplicateMutation.mutate(banner.id)}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </button>
+                        {banner.source !== 'category_video' && (
+                          <button
+                            type="button"
+                            title="Duplicate"
+                            aria-label={`Duplicate ${banner.title}`}
+                            disabled={duplicateMutation.isPending}
+                            onClick={() => duplicateMutation.mutate(banner.id)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           title="Delete"
@@ -405,7 +452,7 @@ export function BannersPage() {
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (deleteTarget) deleteMutation.mutate(deleteTarget.id)
+          if (deleteTarget) deleteMutation.mutate(deleteTarget)
         }}
         title="Delete Banner"
         message={

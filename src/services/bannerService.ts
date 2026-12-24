@@ -133,8 +133,8 @@ function mapBanner(b: BackendBanner): StorefrontBanner {
     id: b._id,
     title: b.bannerName || 'Untitled Banner',
     description: b.description || '',
-    category: b.category || '',
-    clothingItem: b.clothingItem || '',
+    category: b.subheading || b.category || 'Menswear',
+    clothingItem: b.heading || b.clothingItem || '',
     bannerType,
     desktopImage: imgUrl,
     mobileImage: imgUrl,
@@ -182,19 +182,35 @@ function dataUrlToFile(
 function appendBannerImage(
   formData: FormData,
   image?: string,
+  mediaFile?: File | null,
 ) {
+  if (mediaFile) {
+    formData.append('image', mediaFile)
+    return
+  }
+
   if (!image) {
-    throw new Error('Please upload a banner image.')
+    throw new Error('Please upload a banner media file.')
   }
 
   if (image.startsWith('data:')) {
-    const mimeMatch = image.match(/^data:(image\/[a-zA-Z0-9+.-]+);/)
+    const mimeMatch = image.match(/^data:((?:image|video)\/[a-zA-Z0-9+.-]+);/)
     const mime = mimeMatch?.[1] || 'image/jpeg'
-    const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg'
+    const ext = mime.includes('png')
+      ? 'png'
+      : mime.includes('webp')
+        ? 'webp'
+        : mime.includes('webm')
+          ? 'webm'
+          : mime.includes('quicktime')
+            ? 'mov'
+            : mime.startsWith('video/')
+              ? 'mp4'
+              : 'jpg'
     const file = dataUrlToFile(image, `banner.${ext}`)
 
     if (!file) {
-      throw new Error('Unable to process banner image.')
+      throw new Error('Unable to process banner media.')
     }
 
     formData.append('image', file)
@@ -341,7 +357,9 @@ export const bannerService = {
 
   // CREATE BANNER
   async create(
-    payload: Omit<StorefrontBanner, 'id' | 'status' | 'updatedAt'>,
+    payload: Omit<StorefrontBanner, 'id' | 'status' | 'updatedAt'> & {
+      mediaFile?: File | null
+    },
   ): Promise<StorefrontBanner> {
     const formData = new FormData()
 
@@ -378,20 +396,19 @@ export const bannerService = {
       formData.append('description', payload.description)
     }
 
-    if (payload.category) {
+    if (payload.category && /^[a-f\d]{24}$/i.test(payload.category)) {
       formData.append('category', payload.category)
     }
 
-    if (payload.clothingItem) {
-      formData.append('clothingItem', payload.clothingItem)
+    const resolvedHeading = payload.clothingItem?.trim() || payload.heading?.trim() || ''
+    const resolvedSubheading = payload.category?.trim() || payload.subheading?.trim() || ''
+
+    if (resolvedHeading) {
+      formData.append('heading', resolvedHeading)
     }
 
-    if (payload.heading) {
-      formData.append('heading', payload.heading)
-    }
-
-    if (payload.subheading) {
-      formData.append('subheading', payload.subheading)
+    if (resolvedSubheading) {
+      formData.append('subheading', resolvedSubheading)
     }
 
     if (payload.ctaText) {
@@ -413,7 +430,7 @@ export const bannerService = {
     const image =
       payload.desktopImage || payload.mobileImage
 
-    appendBannerImage(formData, image)
+    appendBannerImage(formData, image, payload.mediaFile)
 
     const { data } = await apiClient.post<{
       success: boolean
@@ -426,7 +443,9 @@ export const bannerService = {
   // UPDATE BANNER
   async update(
     id: string,
-    payload: Partial<Omit<StorefrontBanner, 'id'>>,
+    payload: Partial<Omit<StorefrontBanner, 'id'>> & {
+      mediaFile?: File | null
+    },
   ): Promise<StorefrontBanner> {
     const formData = new FormData()
 
@@ -445,20 +464,21 @@ export const bannerService = {
       formData.append('description', payload.description)
     }
 
-    if (payload.category !== undefined) {
+    if (payload.category !== undefined && /^[a-f\d]{24}$/i.test(payload.category)) {
       formData.append('category', payload.category)
     }
 
-    if (payload.clothingItem !== undefined) {
-      formData.append('clothingItem', payload.clothingItem)
+    const resolvedHeading =
+      payload.clothingItem !== undefined ? payload.clothingItem.trim() : payload.heading?.trim()
+    const resolvedSubheading =
+      payload.category !== undefined ? payload.category.trim() : payload.subheading?.trim()
+
+    if (resolvedHeading !== undefined) {
+      formData.append('heading', resolvedHeading)
     }
 
-    if (payload.heading !== undefined) {
-      formData.append('heading', payload.heading)
-    }
-
-    if (payload.subheading !== undefined) {
-      formData.append('subheading', payload.subheading)
+    if (resolvedSubheading !== undefined) {
+      formData.append('subheading', resolvedSubheading)
     }
 
     if (payload.hideOverlayContent !== undefined) {

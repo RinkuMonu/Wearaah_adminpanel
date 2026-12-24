@@ -482,6 +482,7 @@ export interface StorefrontBanner {
   enabled: boolean
   status: BannerStatus
   updatedAt: string
+  source?: 'banner' | 'category_video'
 }
 
 export type NavbarMenuBannerKey = 'mens' | 'new-arrivals' | 'sale'
