@@ -251,9 +251,10 @@ export function FestivalOfferPage() {
     )
   }
 
-  const resolvedBg = backgroundColor || '#000000'
+  const isNoBgColor = backgroundColor === 'none' || backgroundColor === 'transparent'
+  const resolvedBg = isNoBgColor ? 'transparent' : backgroundColor || '#000000'
   const resolvedAccent = accentColor || '#ED1C24'
-  const isLightBg = !backgroundImage && isLightColor(resolvedBg)
+  const isLightBg = !backgroundImage && !isNoBgColor && isLightColor(resolvedBg)
   const isLightAccent = isLightColor(resolvedAccent)
   const accentTextColor = isLightAccent ? '#0f172a' : '#ffffff'
 
@@ -321,7 +322,7 @@ export function FestivalOfferPage() {
                   className="absolute inset-0 bg-cover bg-center"
                   style={{ backgroundImage: `url("${backgroundImage}")` }}
                 />
-                <div className="absolute inset-0 bg-black/45" />
+                {!isNoBgColor && <div className="absolute inset-0 bg-black/45" />}
               </>
             )}
             <div className="relative z-10 flex flex-col items-center justify-between gap-6 lg:flex-row">
@@ -548,18 +549,33 @@ export function FestivalOfferPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Background
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Background
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBackgroundColor(isNoBgColor ? '#000000' : 'none')
+                      }
+                      className={`cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
+                        isNoBgColor
+                          ? 'bg-brand-700 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      None
+                    </button>
+                  </div>
                   <div className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-800">
                     <input
                       type="color"
-                      value={backgroundColor}
+                      value={isNoBgColor ? '#000000' : backgroundColor}
                       onChange={(e) => setBackgroundColor(e.target.value)}
                       className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0"
                     />
                     <span className="font-mono text-xs text-slate-600 dark:text-slate-300">
-                      {backgroundColor}
+                      {isNoBgColor ? 'None' : backgroundColor}
                     </span>
                   </div>
                 </div>

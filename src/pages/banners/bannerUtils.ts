@@ -1,13 +1,11 @@
-import type { BannerPlacement, BannerType } from '@/types'
+import type { BannerPlacement, BannerType, NavbarMenuBannerKey } from '@/types'
 
 export const PLACEMENT_OPTIONS: Array<{ label: string; value: BannerPlacement }> = [
   { label: 'Homepage Hero Banner', value: 'homepage_hero' },
-  { label: 'Homepage Promotional Banner', value: 'homepage_promo' },
-  { label: 'Homepage Middle Banner', value: 'homepage_middle' },
   { label: 'Homepage Bottom Banner', value: 'homepage_bottom' },
   { label: 'Category Page Banner', value: 'category_page' },
-  { label: 'Sale / Promotional Banner', value: 'sale_promo' },
   { label: 'Login Banner', value: 'login_banner' },
+  { label: 'Navbar Menu Banner', value: 'navbar_menu_banner' },
 ]
 
 export const PLACEMENT_LABELS: Record<BannerPlacement, string> = {
@@ -18,7 +16,15 @@ export const PLACEMENT_LABELS: Record<BannerPlacement, string> = {
   category_page: 'Category Page Banner',
   sale_promo: 'Sale / Promotional Banner',
   login_banner: 'Login Banner',
+  navbar_menu_banner: 'Navbar Menu Banner',
 }
+
+export const NAVBAR_MENU_SLOT_OPTIONS: Array<{ label: string; value: NavbarMenuBannerKey }> = [
+  { label: "MEN'S", value: 'mens' },
+  { label: 'NEW ARRIVALS', value: 'new_arrivals' },
+  { label: 'SALE', value: 'sale' },
+  { label: 'COMBOS', value: 'combos' },
+]
 
 export const BANNER_TYPE_OPTIONS: Array<{ label: string; value: BannerType }> = [
   { label: 'Hero Campaign', value: 'hero' },

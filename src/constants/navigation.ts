@@ -19,6 +19,7 @@ export interface NavItem {
     | 'Video'
     | 'Flame'
     | 'MessageSquare'
+    | 'Megaphone'
   badge?: string
 }
 
@@ -53,6 +54,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     title: 'Storefront',
     items: [
       { label: 'Banners', path: '/banners', iconName: 'Image' },
+      { label: 'Announcement Bar', path: '/announcements', iconName: 'Megaphone' },
       { label: 'Festival Offer', path: '/festival-offer', iconName: 'Flame' },
       { label: 'Product Combos', path: '/combos', iconName: 'Layers' },
       { label: 'Franchise Enquiries', path: '/franchise', iconName: 'MessageSquare' },
@@ -86,6 +88,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   coupons: 'Coupons & Discounts',
   payments: 'Payments',
   banners: 'Banner Management',
+  announcements: 'Announcement Bar',
   'festival-offer': 'Festival Offer',
   combos: 'Product Combos',
   franchise: 'Franchise Enquiries',

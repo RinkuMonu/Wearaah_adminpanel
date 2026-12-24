@@ -12,6 +12,7 @@ import { LoginPage } from '@/pages/auth/LoginPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { CouponsPage } from '@/pages/coupons/CouponsPage'
 import { CombosPage } from '@/pages/combos/CombosPage'
+import { AnnouncementBarPage } from '@/pages/announcements/AnnouncementBarPage'
 import { FestivalOfferPage } from '@/pages/offers/FestivalOfferPage'
 import { ContactUsLeadsPage } from '@/pages/contact-leads/ContactUsLeadsPage'
 import { FranchiseEnquiriesPage } from '@/pages/franchise/FranchiseEnquiriesPage'
@@ -30,6 +31,7 @@ import { ProductFormPage } from '@/pages/products/ProductFormPage'
 import { ProductVideosPage } from '@/pages/products/ProductVideosPage'
 import { ProductVideoUploadPage } from '@/pages/products/ProductVideoUploadPage'
 import { RackProductsPage } from '@/pages/products/RackProductsPage'
+import { RackProductFormPage } from '@/pages/products/RackProductFormPage'
 import { ProductsListPage } from '@/pages/products/ProductsListPage'
 import { ReportsPage } from '@/pages/reports/ReportsPage'
 import { ReviewsPage } from '@/pages/reviews/ReviewsPage'
@@ -76,6 +78,8 @@ export function AppRouter() {
         <Route path="products/videos" element={<ProductVideosPage />} />
         <Route path="products/video-upload" element={<ProductVideoUploadPage />} />
         <Route path="products/rack-products" element={<RackProductsPage />} />
+        <Route path="products/rack-products/new" element={<RackProductFormPage />} />
+        <Route path="products/rack-products/:id/edit" element={<RackProductFormPage />} />
         <Route path="products/categories" element={<CategoriesPage />} />
         <Route path="products/subcategories" element={<SubCategoriesPage />} />
         <Route path="products/collections" element={<CollectionsPage />} />
@@ -97,6 +101,7 @@ export function AppRouter() {
         <Route path="banners" element={<BannersPage />} />
         <Route path="banners/new" element={<BannerFormPage />} />
         <Route path="banners/:id/edit" element={<BannerFormPage />} />
+        <Route path="announcements" element={<AnnouncementBarPage />} />
         <Route path="festival-offer" element={<FestivalOfferPage />} />
         <Route path="combos" element={<CombosPage />} />
         <Route path="franchise" element={<FranchiseEnquiriesPage />} />
